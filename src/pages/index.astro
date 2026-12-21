@@ -1,0 +1,8 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import EditorApp from '@/components/editor/EditorApp.vue';
+---
+
+<Layout>
+  <EditorApp client:only="vue" />
+</Layout>

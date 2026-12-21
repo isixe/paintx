@@ -1,0 +1,71 @@
+import { MODEL_INPUT_SIZE } from './config';
+import type { Inpainter } from './inpainter';
+import { buildModelInput, composeResult, computeRoi, getMaskBounds } from './mask';
+import type { InpaintOutcome } from './types';
+
+export interface InpaintOptions {
+  bitmap: ImageBitmap;
+  maskCanvas: HTMLCanvasElement;
+  inpainter: Inpainter;
+  size?: number;
+  featherPx?: number;
+  onStage?: (stage: 'prepare' | 'inference') => void;
+}
+
+export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutcome> {
+  const { bitmap, maskCanvas, inpainter, onStage } = options;
+  const size = options.size ?? MODEL_INPUT_SIZE;
+
+  const bounds = getMaskBounds(maskCanvas);
+  if (!bounds) {
+    throw new Error('请先在图片上涂抹需要修复的区域');
+  }
+
+  const roi = computeRoi(bounds, bitmap.width, bitmap.height);
+  onStage?.('prepare');
+
+  const roiCanvas = document.createElement('canvas');
+  roiCanvas.width = size;
+  roiCanvas.height = size;
+  const roiCtx = roiCanvas.getContext('2d', { willReadFrequently: true });
+  if (!roiCtx) throw new Error('无法创建画布上下文');
+
+  roiCtx.imageSmoothingEnabled = true;
+  roiCtx.imageSmoothingQuality = 'high';
+  roiCtx.drawImage(bitmap, roi.x, roi.y, roi.w, roi.h, 0, 0, size, size);
+
+  const mask512 = document.createElement('canvas');
+  mask512.width = size;
+  mask512.height = size;
+  const maskCtx = mask512.getContext('2d', { willReadFrequently: true });
+  if (!maskCtx) throw new Error('无法创建画布上下文');
+  maskCtx.imageSmoothingEnabled = true;
+  maskCtx.drawImage(maskCanvas, roi.x, roi.y, roi.w, roi.h, 0, 0, size, size);
+
+  const roiPixels = roiCtx.getImageData(0, 0, size, size);
+  const roiMask = maskCtx.getImageData(0, 0, size, size);
+  const input = buildModelInput(roiPixels, roiMask, size);
+
+  onStage?.('inference');
+  const { data, ms } = await inpainter.run(input, size);
+
+  const patch512 = document.createElement('canvas');
+  patch512.width = size;
+  patch512.height = size;
+  const patchCtx = patch512.getContext('2d');
+  if (!patchCtx) throw new Error('无法创建画布上下文');
+  patchCtx.putImageData(new ImageData(data, size, size), 0, 0);
+
+  const feather = options.featherPx ?? Math.max(2, Math.round((roi.w / size) * 3));
+  const canvas = composeResult(
+    bitmap,
+    patch512,
+    maskCanvas,
+    roi,
+    bitmap.width,
+    bitmap.height,
+    feather,
+  );
+
+  return { canvas, roi, inferenceMs: ms, original: bitmap };
+}

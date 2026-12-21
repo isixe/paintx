@@ -1,0 +1,58 @@
+import type { ImageSource, OutputFormat } from './types';
+
+export async function loadImageFile(file: File): Promise<ImageSource> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error('请选择 PNG、JPEG 或 WebP 图片');
+  }
+  const bitmap = await createImageBitmap(file);
+  const baseName = file.name.replace(/\.[^.]+$/, '') || 'image';
+  return {
+    bitmap,
+    width: bitmap.width,
+    height: bitmap.height,
+    name: baseName,
+    fileSize: file.size,
+  };
+}
+
+export function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  format: OutputFormat,
+  quality = 0.92,
+): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (blob) resolve(blob);
+        else reject(new Error('图片导出失败'));
+      },
+      format,
+      format === 'image/png' ? undefined : quality,
+    );
+  });
+}
+
+export function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB'];
+  const exponent = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+  const value = bytes / 1024 ** exponent;
+  return `${value.toFixed(value >= 10 || exponent === 0 ? 0 : 1)} ${units[exponent]}`;
+}
+
+export function extensionFor(format: OutputFormat): string {
+  if (format === 'image/jpeg') return 'jpg';
+  if (format === 'image/webp') return 'webp';
+  return 'png';
+}

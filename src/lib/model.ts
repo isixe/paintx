@@ -1,0 +1,218 @@
+import {
+  CUSTOM_MODEL_URL_STORAGE_KEY,
+  MODEL_CACHE_NAME,
+  MODEL_ID_STORAGE_KEY,
+  MODELS,
+  DEFAULT_MODEL_ID,
+  localModelUrl,
+  modelCacheKey,
+  type ModelDescriptor,
+} from './config';
+
+export interface ModelLoadResult {
+  buffer: ArrayBuffer;
+  source: string;
+  cached: boolean;
+}
+
+type ProgressFn = (loaded: number, total: number) => void;
+
+async function openModelCache(): Promise<Cache | null> {
+  if (typeof caches === 'undefined') return null;
+  try {
+    return await caches.open(MODEL_CACHE_NAME);
+  } catch {
+    return null;
+  }
+}
+
+export function readSelectedModelId(): string | null {
+  try {
+    return localStorage.getItem(MODEL_ID_STORAGE_KEY);
+  } catch (error) {
+    console.warn('无法读取模型选择设置', error);
+    return null;
+  }
+}
+
+export function persistSelectedModelId(id: string): void {
+  try {
+    localStorage.setItem(MODEL_ID_STORAGE_KEY, id);
+  } catch (error) {
+    console.warn('无法保存模型选择设置', error);
+  }
+}
+
+export async function readCachedModel(model: ModelDescriptor): Promise<ArrayBuffer | null> {
+  const cache = await openModelCache();
+  if (!cache) return null;
+  const key = new URL(modelCacheKey(model), location.origin).href;
+  const response = await cache.match(key);
+  if (!response) return null;
+  const buffer = await response.arrayBuffer();
+  return buffer.byteLength > 1_000_000 ? buffer : null;
+}
+
+export function readCustomModelUrl(): string | null {
+  try {
+    return localStorage.getItem(CUSTOM_MODEL_URL_STORAGE_KEY);
+  } catch (error) {
+    console.warn('无法读取本地模型地址设置', error);
+    return null;
+  }
+}
+
+export function persistCustomModelUrl(url: string | null): void {
+  try {
+    if (url) localStorage.setItem(CUSTOM_MODEL_URL_STORAGE_KEY, url);
+    else localStorage.removeItem(CUSTOM_MODEL_URL_STORAGE_KEY);
+  } catch (error) {
+    console.warn('无法保存自定义模型地址', error);
+  }
+}
+
+export async function cacheModel(buffer: ArrayBuffer, model: ModelDescriptor): Promise<boolean> {
+  const cache = await openModelCache();
+  if (!cache) return false;
+  const key = new URL(modelCacheKey(model), location.origin).href;
+  try {
+    await cache.put(
+      key,
+      new Response(buffer.slice(0), {
+        headers: {
+          'content-type': 'application/octet-stream',
+          'content-length': String(buffer.byteLength),
+        },
+      }),
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export interface CachedModelInfo {
+  bytes: number;
+}
+
+export async function inspectCachedModel(model: ModelDescriptor): Promise<CachedModelInfo | null> {
+  const cache = await openModelCache();
+  if (!cache) return null;
+  const key = new URL(modelCacheKey(model), location.origin).href;
+  const response = await cache.match(key);
+  if (!response) return null;
+  const reported = Number(response.headers.get('content-length') || 0);
+  if (reported > 1_000_000) return { bytes: reported };
+  const blob = await response.blob();
+  return blob.size > 1_000_000 ? { bytes: blob.size } : null;
+}
+
+export async function clearCachedModel(model: ModelDescriptor): Promise<void> {
+  const cache = await openModelCache();
+  if (!cache) return;
+  await cache.delete(new URL(modelCacheKey(model), location.origin).href);
+}
+
+async function probeLocalModel(model: ModelDescriptor): Promise<boolean> {
+  try {
+    const response = await fetch(localModelUrl(model), { method: 'HEAD' });
+    if (!response.ok) return false;
+    const length = Number(response.headers.get('content-length') || 0);
+    return length > 1_000_000;
+  } catch {
+    return false;
+  }
+}
+
+async function fetchWithProgress(
+  url: string,
+  onProgress?: ProgressFn,
+  signal?: AbortSignal,
+): Promise<ArrayBuffer> {
+  const response = await fetch(url, { signal });
+  if (!response.ok) {
+    throw new Error(`模型下载失败 (HTTP ${response.status} ${response.statusText || 'Error'})：${url}`);
+  }
+  const total = Number(response.headers.get('content-length') || 0);
+  const body = response.body;
+
+  if (!body) {
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength < 1_000_000) {
+      throw new Error(`模型文件无效（仅 ${buffer.byteLength} 字节）：${url}`);
+    }
+    onProgress?.(buffer.byteLength, buffer.byteLength || total);
+    return buffer;
+  }
+
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let received = 0;
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value) {
+      chunks.push(value);
+      received += value.byteLength;
+      onProgress?.(received, total || received);
+    }
+  }
+
+  const merged = new Uint8Array(received);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  if (merged.byteLength < 1_000_000) {
+    throw new Error(`模型文件无效（仅 ${merged.byteLength} 字节）：${url}`);
+  }
+  return merged.buffer;
+}
+
+export async function loadModelBuffer(options: {
+  model: ModelDescriptor;
+  customUrl?: string | null;
+  onProgress?: ProgressFn;
+  signal?: AbortSignal;
+}): Promise<ModelLoadResult> {
+  const { model, customUrl, onProgress, signal } = options;
+
+  if (customUrl) {
+    const buffer = await fetchWithProgress(customUrl, onProgress, signal);
+    return { buffer, source: customUrl, cached: false };
+  }
+
+  const cached = await readCachedModel(model);
+  if (cached) {
+    onProgress?.(cached.byteLength, cached.byteLength);
+    return { buffer: cached, source: '浏览器缓存', cached: true };
+  }
+
+  if (await probeLocalModel(model)) {
+    const buffer = await fetchWithProgress(localModelUrl(model), onProgress, signal);
+    const cached = await cacheModel(buffer, model);
+    return { buffer, source: '本地模型', cached };
+  }
+
+  let lastError: unknown = new Error('模型下载失败');
+  for (const source of model.sources) {
+    try {
+      const buffer = await fetchWithProgress(source.url, onProgress, signal);
+      const cached = await cacheModel(buffer, model);
+      return { buffer, source: source.label, cached };
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      lastError = error;
+    }
+  }
+
+  throw lastError instanceof Error ? lastError : new Error('模型下载失败');
+}
+
+export function initialModelId(): string {
+  return readSelectedModelId() ?? DEFAULT_MODEL_ID;
+}
+
+export const ALL_MODELS = MODELS;

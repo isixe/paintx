@@ -1,0 +1,11 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import SettingsPage from '@/components/settings/SettingsPage.vue';
+---
+
+<Layout
+  title="设置 · Moonshine"
+  description="管理 Moonshine 浏览器本地水印擦除工具的模型来源、本地缓存与界面主题。"
+>
+  <SettingsPage client:only="vue" />
+</Layout>

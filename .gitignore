@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.astro/
+install.log
+public/models/*.onnx
+public/ort/*
+!public/ort/.gitkeep
+.DS_Store
+*.local
+.env
+.env.*
+!.env.example

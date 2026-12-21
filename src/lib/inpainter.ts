@@ -1,0 +1,162 @@
+import { ORT_ASSET_BASE } from './config';
+
+interface WorkerReady {
+  type: 'ready';
+  inputName: string;
+  outputName: string;
+  threads: number;
+  isolated: boolean;
+}
+
+interface WorkerResult {
+  type: 'result';
+  id: number;
+  data: ArrayBuffer;
+  ms: number;
+}
+
+interface WorkerError {
+  type: 'error';
+  id?: number;
+  message: string;
+  stack?: string;
+}
+
+type WorkerMessage = WorkerReady | WorkerResult | WorkerError;
+
+export function detectThreads(): number {
+  if (typeof navigator === 'undefined') return 1;
+  if (typeof crossOriginIsolated === 'undefined' || !crossOriginIsolated) return 1;
+  const cores = navigator.hardwareConcurrency || 4;
+  return Math.max(1, Math.min(8, cores - 1));
+}
+
+export class Inpainter {
+  private worker: Worker | null = null;
+  private nextId = 1;
+  private ready = false;
+  private info: { threads: number; isolated: boolean } = { threads: 1, isolated: false };
+  private pending = new Map<
+    number,
+    { resolve: (value: { data: Uint8ClampedArray<ArrayBuffer>; ms: number }) => void; reject: (error: Error) => void }
+  >();
+  private initWaiter: {
+    resolve: () => void;
+    reject: (error: Error) => void;
+  } | null = null;
+
+  get isReady() {
+    return this.ready;
+  }
+
+  get threadCount() {
+    return this.info.threads;
+  }
+
+  get isolated() {
+    return this.info.isolated;
+  }
+
+  init(model: ArrayBuffer): Promise<void> {
+    this.dispose();
+    this.ready = false;
+
+    const worker = new Worker(new URL('../workers/inpaint.worker.ts', import.meta.url), {
+      type: 'module',
+      name: 'lama-inpainter',
+    });
+    this.worker = worker;
+
+    const threads = detectThreads();
+
+    const readyPromise = new Promise<void>((resolve, reject) => {
+      this.initWaiter = { resolve, reject };
+    });
+
+    worker.onmessage = (event: MessageEvent<WorkerMessage>) => {
+      const message = event.data;
+      if (message.type === 'ready') {
+        this.ready = true;
+        this.info = { threads: message.threads, isolated: message.isolated };
+        this.initWaiter?.resolve();
+        this.initWaiter = null;
+        return;
+      }
+      if (message.type === 'result') {
+        const pending = this.pending.get(message.id);
+        if (pending) {
+          this.pending.delete(message.id);
+          pending.resolve({ data: new Uint8ClampedArray(message.data), ms: message.ms });
+        }
+        return;
+      }
+      if (message.type === 'error') {
+        const error = new Error(message.message);
+        if (message.stack) error.stack = message.stack;
+        if (message.id !== undefined) {
+          const pending = this.pending.get(message.id);
+          if (pending) {
+            this.pending.delete(message.id);
+            pending.reject(error);
+          }
+        } else {
+          this.initWaiter?.reject(error);
+          this.initWaiter = null;
+          this.failAll(error);
+        }
+      }
+    };
+
+    worker.onerror = (event) => {
+      const detail = event.filename
+        ? `${event.message || '推理线程启动失败'} (${event.filename}:${event.lineno}:${event.colno})`
+        : event.message || '推理线程启动失败';
+      const error = new Error(detail);
+      this.initWaiter?.reject(error);
+      this.initWaiter = null;
+      this.failAll(error);
+    };
+
+    worker.postMessage(
+      {
+        type: 'init',
+        model,
+        wasmPaths: new URL(ORT_ASSET_BASE, location.origin).href,
+        numThreads: threads,
+      },
+      [model],
+    );
+
+    return readyPromise;
+  }
+
+  run(input: Float32Array, size: number): Promise<{ data: Uint8ClampedArray<ArrayBuffer>; ms: number }> {
+    if (!this.worker || !this.ready) {
+      return Promise.reject(new Error('推理模型尚未就绪'));
+    }
+    const id = this.nextId++;
+    const promise = new Promise<{ data: Uint8ClampedArray<ArrayBuffer>; ms: number }>((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+    });
+
+    this.worker.postMessage({ type: 'run', id, input: input.buffer, size }, [input.buffer]);
+    return promise;
+  }
+
+  private failAll(error: Error) {
+    for (const [, pending] of this.pending) {
+      pending.reject(error);
+    }
+    this.pending.clear();
+  }
+
+  dispose() {
+    const error = new Error('推理线程已关闭');
+    this.worker?.terminate();
+    this.worker = null;
+    this.ready = false;
+    this.initWaiter?.reject(error);
+    this.initWaiter = null;
+    this.failAll(error);
+  }
+}

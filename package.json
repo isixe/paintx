@@ -1,0 +1,33 @@
+{
+  "name": "moonshine-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser-based image watermark removal and mask inpainting powered by LaMa ONNX and onnxruntime-web",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "ort:copy": "node scripts/copy-ort.mjs",
+    "model:fetch": "node scripts/fetch-model.mjs"
+  },
+  "dependencies": {
+    "@astrojs/vue": "^7.1.7",
+    "@lucide/vue": "^1.94.0",
+    "astro": "^7.5.2",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "onnxruntime-web": "^1.31.1",
+    "reka-ui": "^2.12.0",
+    "tailwind-merge": "^3.7.3",
+    "vue": "^3.5.48"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@tailwindcss/vite": "^4.3.5",
+    "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.5.0",
+    "typescript": "^6.0.3"
+  }
+}
