@@ -6,7 +6,7 @@
   "description": "Browser-based image watermark removal and mask inpainting powered by LaMa ONNX and onnxruntime-web",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build",
+    "build": "node scripts/copy-ort.mjs && astro build",
     "preview": "astro preview",
     "check": "astro check",
     "ort:copy": "node scripts/copy-ort.mjs",
