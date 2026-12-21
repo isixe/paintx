@@ -6,17 +6,12 @@ import {
   CircleExclamationPoint,
   Cpu,
   Database,
-  FileUp,
-  Globe,
   HardDrive,
   Info,
-  LoaderCircle,
-  LockKeyhole,
   Moon,
   Palette,
   RefreshCw,
   Settings2,
-  ShieldCheck,
   Sparkles,
   Sun,
   Trash,
@@ -26,22 +21,18 @@ import Button from '@/components/ui/Button.vue';
 import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
 import { buttonVariants } from '@/components/ui/button-variants';
 import {
-  MODEL_CACHE_NAME,
   MODEL_EXPECTED_BYTES,
-  MODEL_FILE,
-  MODEL_SOURCES,
+  getModelById,
 } from '@/lib/config';
 import { cn } from '@/lib/cn';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
 import { formatBytes } from '@/lib/image';
-import { Inpainter, detectThreads } from '@/lib/inpainter';
+import { Inpainter } from '@/lib/inpainter';
 import {
-  cacheModel,
   clearCachedModel,
+  initialModelId,
   inspectCachedModel,
   loadModelBuffer,
-  persistCustomModelUrl,
-  readCustomModelUrl,
   type CachedModelInfo,
 } from '@/lib/model';
 import { applyTheme, initTheme, theme, toggleTheme } from '@/lib/theme';
@@ -55,7 +46,7 @@ const sections = [
     label: '模型与推理',
     description: '来源、文件与运行状态',
     heading: '模型与推理',
-    intro: '管理浏览器内的 LaMa ONNX 模型来源、本地文件与 WASM 运行状态。',
+    intro: '管理浏览器内的 LaMa ONNX 模型来源与 WASM 运行状态。',
     icon: Cpu,
   },
   {
@@ -96,21 +87,10 @@ const modelStatus = reactive<ModelStatus>({
   error: null,
   cached: false,
 });
-const modelProgress = reactive({
-  loaded: 0,
-  total: MODEL_EXPECTED_BYTES,
-  label: '准备模型…',
-});
-const modelProgressRatio = ref(0);
-const customModelUrl = ref<string | null>(null);
-const threadCount = ref(detectThreads());
-const isolated = ref(typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated);
-const cacheInfo = ref<CachedModelInfo | null>(null);
+const selectedModelId = ref(initialModelId());
+const selectedModel = computed(() => getModelById(selectedModelId.value));
 
-const urlDraft = ref('');
-const localError = ref<string | null>(null);
-const loadedFileName = ref<string | null>(null);
-const fileInput = ref<HTMLInputElement | null>(null);
+const cacheInfo = ref<CachedModelInfo | null>(null);
 
 const toast = ref<{ message: string; kind: 'info' | 'success' | 'error' } | null>(null);
 const errorLog = ref<string | null>(null);
@@ -121,64 +101,10 @@ let modelPromise: Promise<void> | null = null;
 let modelAbort: AbortController | null = null;
 let modelToken = 0;
 
-type ProgressFn = (loaded: number, total: number) => void;
-type ModelLoader = (
-  onProgress: ProgressFn,
-  signal?: AbortSignal,
-) => Promise<{ buffer: ArrayBuffer; source: string; cached: boolean }>;
+type ModelLoader = (signal?: AbortSignal) => Promise<{ buffer: ArrayBuffer; source: string; cached: boolean }>;
 
 const loading = computed(() => modelStatus.state === 'loading');
 
-const statusMeta = computed(() => {
-  switch (modelStatus.state) {
-    case 'ready':
-      return {
-        label: '模型已就绪',
-        tone: 'text-success',
-        variant: 'success' as const,
-        icon: ShieldCheck,
-        description: '模型已加载到当前页面的 WASM 运行时，可以返回编辑器开始修复。',
-      };
-    case 'loading':
-      return {
-        label: '模型加载中',
-        tone: 'text-warning',
-        variant: 'warning' as const,
-        icon: LoaderCircle,
-        description: '正在读取或下载模型并初始化推理线程，请保持当前页面打开。',
-      };
-    case 'error':
-      return {
-        label: '模型加载失败',
-        tone: 'text-destructive',
-        variant: 'destructive' as const,
-        icon: CircleExclamationPoint,
-        description: '未能加载模型，请检查网络连接、模型地址或文件后重试。',
-      };
-    default:
-      return {
-        label: '模型尚未加载',
-        tone: 'text-muted-foreground',
-        variant: 'outline' as const,
-        icon: Cpu,
-        description: '正在检查可用来源，稍后会自动开始加载。',
-      };
-  }
-});
-
-const defaultSources = [
-  { label: '浏览器缓存', detail: MODEL_CACHE_NAME },
-  { label: '站点本地模型', detail: `/models/${MODEL_FILE}` },
-  ...MODEL_SOURCES.map((source) => ({
-    label: source.label,
-    detail: new URL(source.url).host,
-  })),
-];
-
-const threadLabel = computed(
-  () => `WASM · ${threadCount.value} 线程${isolated.value ? ' · 跨源隔离已启用' : ' · 未启用跨源隔离'}`,
-);
-const displayBytes = computed(() => formatBytes(modelStatus.bytes || MODEL_EXPECTED_BYTES));
 const cacheBytes = computed(() => formatBytes(cacheInfo.value?.bytes ?? MODEL_EXPECTED_BYTES));
 
 function showToast(message: string, kind: 'info' | 'success' | 'error' = 'info') {
@@ -191,17 +117,11 @@ function showToast(message: string, kind: 'info' | 'success' | 'error' = 'info')
 
 async function refreshCacheInfo() {
   try {
-    cacheInfo.value = await inspectCachedModel();
+    cacheInfo.value = await inspectCachedModel(selectedModel.value);
   } catch (error) {
     console.warn('无法读取模型缓存信息', error);
     cacheInfo.value = null;
   }
-}
-
-function progressLabelFor(loaded: number, total: number): string {
-  const safeTotal = total || MODEL_EXPECTED_BYTES;
-  if (loaded >= safeTotal) return '正在写入缓存并启动 WASM…';
-  return `正在下载模型 ${formatBytes(loaded)} / ${formatBytes(safeTotal)}`;
 }
 
 async function runModelLoad(loader: ModelLoader): Promise<void> {
@@ -219,36 +139,21 @@ async function runModelLoad(loader: ModelLoader): Promise<void> {
   modelStatus.source = null;
   modelStatus.bytes = 0;
   modelStatus.cached = false;
-  modelProgress.loaded = 0;
-  modelProgress.total = MODEL_EXPECTED_BYTES;
-  modelProgress.label = '准备模型…';
-  modelProgressRatio.value = 0;
 
   try {
-    const result = await loader((loaded, total) => {
-      if (token !== modelToken) return;
-      modelProgress.loaded = loaded;
-      modelProgress.total = total || MODEL_EXPECTED_BYTES;
-      modelProgress.label = progressLabelFor(loaded, modelProgress.total);
-      modelProgressRatio.value = Math.min(1, loaded / modelProgress.total);
-    }, controller?.signal);
+    const result = await loader(controller?.signal);
 
     if (token !== modelToken) return;
 
     modelStatus.bytes = result.buffer.byteLength;
     modelStatus.source = result.source;
     modelStatus.cached = result.cached;
-    modelProgress.loaded = modelProgress.total;
-    modelProgressRatio.value = 1;
-    modelProgress.label = '正在初始化 WASM 运行时…';
     void refreshCacheInfo();
 
     await inpainter.init(result.buffer);
     if (token !== modelToken) return;
 
     modelStatus.state = 'ready';
-    threadCount.value = inpainter.threadCount;
-    isolated.value = inpainter.isolated;
   } catch (error) {
     if (token !== modelToken) return;
     modelStatus.state = 'error';
@@ -272,8 +177,8 @@ function trackModelLoad(loader: ModelLoader): Promise<void> {
 function ensureModel(force = false): Promise<void> {
   if (!force && modelStatus.state === 'ready' && inpainter.isReady) return Promise.resolve();
   if (!force && modelPromise) return modelPromise;
-  return trackModelLoad((onProgress, signal) =>
-    loadModelBuffer({ customUrl: customModelUrl.value, onProgress, signal }),
+  return trackModelLoad((signal) =>
+    loadModelBuffer({ model: selectedModel.value, signal }),
   );
 }
 
@@ -287,78 +192,10 @@ async function handleReloadModel() {
   }
 }
 
-async function handleUseCustom(url: string | null) {
-  if (loading.value) return;
-  customModelUrl.value = url;
-  urlDraft.value = url ?? '';
-  persistCustomModelUrl(url);
-  try {
-    await trackModelLoad((onProgress, signal) =>
-      loadModelBuffer({ customUrl: url, onProgress, signal }),
-    );
-    showToast(url ? '已切换到自定义模型' : '已恢复默认模型来源', 'success');
-  } catch (error) {
-    showToast(`模型加载失败：${errorMessage(error)}`, 'error');
-  }
-}
-
-function applyCustom() {
-  const value = urlDraft.value.trim();
-  if (!value) {
-    localError.value = '请输入模型地址，或点击「恢复默认」使用内置来源。';
-    return;
-  }
-  if (!/^(https?:)?\/\//i.test(value) && !value.startsWith('/') && !value.startsWith('./')) {
-    localError.value = '地址需以 https://、http:// 或 / 开头。';
-    return;
-  }
-  localError.value = null;
-  void handleUseCustom(value);
-}
-
-function resetCustom() {
-  urlDraft.value = '';
-  localError.value = null;
-  void handleUseCustom(null);
-}
-
-function pickFile() {
-  fileInput.value?.click();
-}
-
-async function loadModelFile(file: File) {
-  if (loading.value) return;
-  if (file.size < 1_000_000) {
-    localError.value = '这个文件看起来不是有效的 ONNX 模型（小于 1 MB）。';
-    return;
-  }
-  localError.value = null;
-  try {
-    const buffer = await file.arrayBuffer();
-    await trackModelLoad(async (onProgress) => {
-      onProgress(buffer.byteLength, buffer.byteLength);
-      const cached = await cacheModel(buffer);
-      void refreshCacheInfo();
-      return { buffer, source: `本地文件 · ${file.name}`, cached };
-    });
-    loadedFileName.value = file.name;
-    showToast('已加载并缓存本地模型', 'success');
-  } catch (error) {
-    showToast(`模型加载失败：${errorMessage(error)}`, 'error');
-  }
-}
-
-function onFileChange(event: Event) {
-  const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = '';
-  if (file) void loadModelFile(file);
-}
-
 async function handleClearCache() {
   if (loading.value) return;
   try {
-    await clearCachedModel();
+    await clearCachedModel(selectedModel.value);
     modelStatus.cached = false;
     cacheInfo.value = null;
     showToast('已清除浏览器中的模型缓存', 'info');
@@ -370,9 +207,6 @@ async function handleClearCache() {
 
 onMounted(() => {
   initTheme();
-  const storedUrl = readCustomModelUrl();
-  customModelUrl.value = storedUrl;
-  urlDraft.value = storedUrl ?? '';
   void refreshCacheInfo();
   void ensureModel().catch(() => undefined);
 });
@@ -388,7 +222,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
     <header
-      class="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-background/80 px-3 backdrop-blur-xl sm:px-4"
+      class="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 bg-background/80 px-3 backdrop-blur-xl sm:px-4"
     >
       <div class="flex min-w-0 items-center gap-2.5">
         <a
@@ -448,12 +282,7 @@ onBeforeUnmount(() => {
           class="shrink-0 border-b border-border/80 bg-card/40 lg:flex lg:h-full lg:w-64 lg:flex-col lg:border-r lg:border-b-0"
         >
           <div class="flex min-w-0 flex-col gap-3 p-3 sm:p-4 lg:flex-1 lg:gap-5 lg:p-5">
-            <div class="hidden items-start gap-3 lg:flex">
-              <span
-                class="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary"
-              >
-                <Settings2 class="size-4" />
-              </span>
+            <div class="hidden min-w-0 lg:block">
               <div class="min-w-0">
                 <p class="text-sm font-semibold tracking-tight">设置</p>
                 <p class="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
@@ -478,18 +307,11 @@ onBeforeUnmount(() => {
                 "
                 @click="activeSection = section.id"
               >
-                <span
-                  :class="
-                    cn(
-                      'flex size-8 shrink-0 items-center justify-center rounded-lg border transition',
-                      activeSection === section.id
-                        ? 'border-primary/25 bg-primary/15 text-primary'
-                        : 'border-border/70 bg-card/60 text-muted-foreground group-hover:text-foreground',
-                    )
-                  "
-                >
-                  <component :is="section.icon" class="size-4" />
-                </span>
+                <component
+                  :is="section.icon"
+                  class="size-4 shrink-0"
+                  :class="activeSection === section.id ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'"
+                />
                 <span class="text-sm font-medium whitespace-nowrap lg:hidden">{{ section.label }}</span>
                 <span class="hidden min-w-0 flex-col lg:flex">
                   <span class="font-medium">{{ section.label }}</span>
@@ -497,16 +319,6 @@ onBeforeUnmount(() => {
                 </span>
               </button>
             </nav>
-
-            <div class="mt-auto hidden rounded-xl border border-border/80 bg-background/60 p-3 lg:block">
-              <div class="flex items-center gap-2 text-xs font-medium">
-                <LockKeyhole class="size-3.5 text-primary" />
-                完全本地处理
-              </div>
-              <p class="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
-                图片不会离开浏览器；模型只缓存在本机 Cache Storage 中。
-              </p>
-            </div>
           </div>
         </aside>
 
@@ -524,265 +336,7 @@ onBeforeUnmount(() => {
               </p>
             </header>
 
-            <div v-if="activeSection === 'model'" class="space-y-6">
-              <section class="overflow-hidden rounded-2xl border border-border bg-card/60 shadow-sm">
-                <div class="flex flex-wrap items-start justify-between gap-4 p-4 sm:p-5">
-                  <div class="flex min-w-0 items-start gap-3.5">
-                    <div
-                      :class="
-                        cn(
-                          'flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted/70',
-                          statusMeta.tone,
-                        )
-                      "
-                    >
-                      <component
-                        :is="statusMeta.icon"
-                        :class="cn('size-5', loading && 'animate-spin')"
-                      />
-                    </div>
-                    <div class="min-w-0 space-y-1">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <span class="text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-                          模型状态
-                        </span>
-                        <Badge :variant="statusMeta.variant">{{ statusMeta.label }}</Badge>
-                        <Badge v-if="modelStatus.cached" variant="success">
-                          <Check class="size-3" />
-                          已缓存
-                        </Badge>
-                      </div>
-                      <p class="truncate text-sm font-medium">
-                        {{ modelStatus.source || 'LaMa 512 · INT8 · 等待加载' }}
-                      </p>
-                      <p class="text-xs leading-relaxed text-muted-foreground">
-                        {{ statusMeta.description }}
-                      </p>
-                    </div>
-                  </div>
-                  <span class="shrink-0 rounded-full border border-border px-2 py-0.5 text-[11px] tabular text-muted-foreground">
-                    {{ displayBytes }}
-                  </span>
-                </div>
-
-                <div v-if="loading" class="space-y-1.5 border-t border-border/70 px-4 py-4 sm:px-5">
-                  <div class="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                    <span class="truncate">{{ modelProgress.label }}</span>
-                    <span class="shrink-0 tabular">{{ Math.round(modelProgressRatio * 100) }}%</span>
-                  </div>
-                  <div class="h-1.5 overflow-hidden rounded-full bg-muted">
-                    <div
-                      class="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
-                      :style="{ width: `${Math.max(4, modelProgressRatio * 100)}%` }"
-                    />
-                  </div>
-                </div>
-
-                <div
-                  v-else-if="modelStatus.error"
-                  class="border-t border-border/70 px-4 py-3 sm:px-5"
-                >
-                  <div
-                    class="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs leading-relaxed break-words text-destructive"
-                    role="alert"
-                  >
-                    <CircleExclamationPoint class="mt-0.5 size-4 shrink-0" />
-                    <span>{{ modelStatus.error }}</span>
-                  </div>
-                </div>
-
-                <div
-                  class="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 bg-muted/20 px-4 py-3 sm:px-5"
-                >
-                  <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
-                    <span class="inline-flex items-center gap-1.5">
-                      <Cpu class="size-3.5" />
-                      {{ threadLabel }}
-                    </span>
-                    <span class="text-border" aria-hidden="true">/</span>
-                    <span>LaMa 512 × 512 · INT8</span>
-                  </div>
-                  <div class="flex flex-wrap gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      :disabled="loading"
-                      @click="handleReloadModel"
-                    >
-                      <RefreshCw :class="cn('size-3.5', loading && 'animate-spin')" />
-                      重新加载
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      :disabled="loading || !modelStatus.cached"
-                      @click="handleClearCache"
-                    >
-                      <Trash class="size-3.5" />
-                      清除缓存
-                    </Button>
-                  </div>
-                </div>
-              </section>
-
-              <div class="grid gap-3 sm:grid-cols-3">
-                <div class="rounded-xl border border-border bg-card/50 p-3.5">
-                  <p class="text-[11px] text-muted-foreground">推理后端</p>
-                  <p class="mt-1.5 text-sm font-medium">ONNX Runtime Web</p>
-                  <p class="mt-0.5 text-[11px] text-muted-foreground">WASM · {{ threadCount }} 线程</p>
-                </div>
-                <div class="rounded-xl border border-border bg-card/50 p-3.5">
-                  <p class="text-[11px] text-muted-foreground">跨源隔离</p>
-                  <div class="mt-1.5">
-                    <Badge :variant="isolated ? 'success' : 'outline'">
-                      {{ isolated ? '已启用' : '未启用' }}
-                    </Badge>
-                  </div>
-                  <p class="mt-1 text-[11px] text-muted-foreground">
-                    {{ isolated ? '允许多线程 WASM' : '回退到单线程模式' }}
-                  </p>
-                </div>
-                <div class="rounded-xl border border-border bg-card/50 p-3.5">
-                  <p class="text-[11px] text-muted-foreground">固定输入</p>
-                  <p class="mt-1.5 text-sm font-medium tabular">[1, 4, 512, 512]</p>
-                  <p class="mt-0.5 text-[11px] text-muted-foreground">RGB + 蒙版 · 输出 3 通道</p>
-                </div>
-              </div>
-
-              <section class="rounded-2xl border border-border bg-card/50 p-4 sm:p-5">
-                <div class="flex items-start justify-between gap-4">
-                  <div class="space-y-1">
-                    <h2 class="text-sm font-semibold">本地模型文件</h2>
-                    <p class="text-xs leading-relaxed text-muted-foreground">
-                      从本机选择 <code class="rounded bg-muted px-1 py-0.5 text-[11px]">.onnx</code>
-                      文件，读取后写入浏览器缓存，不会上传到网络。
-                    </p>
-                  </div>
-                  <span
-                    class="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-muted/70 text-muted-foreground sm:flex"
-                  >
-                    <FileUp class="size-4" />
-                  </span>
-                </div>
-
-                <input
-                  ref="fileInput"
-                  type="file"
-                  accept=".onnx,application/octet-stream"
-                  class="hidden"
-                  @change="onFileChange"
-                />
-                <button
-                  type="button"
-                  class="mt-4 flex w-full items-center gap-3 rounded-xl border-2 border-dashed border-primary/50 bg-background/70 px-4 py-3.5 text-left transition hover:border-primary hover:bg-primary/[0.06] focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-                  :disabled="loading"
-                  @click="pickFile"
-                >
-                  <span
-                    class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"
-                  >
-                    <FileUp class="size-4" />
-                  </span>
-                  <span class="min-w-0 flex-1">
-                    <span class="block text-sm font-medium">选择 .onnx 模型文件</span>
-                    <span class="mt-0.5 block text-xs text-muted-foreground">
-                      {{
-                        loadedFileName
-                          ? `已加载：${loadedFileName}`
-                          : '点击浏览文件 · 建议约 62 MB · 读取后自动缓存'
-                      }}
-                    </span>
-                  </span>
-                  <Badge variant="outline" class="hidden sm:inline-flex">仅本机读取</Badge>
-                </button>
-                <p class="mt-2.5 text-xs leading-relaxed text-muted-foreground/80">
-                  适配固定输入 [1, 4, 512, 512]、输出 [1, 3, 512, 512] 的 LaMa ONNX 模型。
-                </p>
-              </section>
-
-              <section class="rounded-2xl border border-border bg-card/50 p-4 sm:p-5">
-                <div class="flex items-start gap-3">
-                  <span
-                    class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted/70 text-muted-foreground"
-                  >
-                    <Globe class="size-4" />
-                  </span>
-                  <div class="min-w-0 space-y-1">
-                    <h2 class="text-sm font-semibold">自定义模型地址</h2>
-                    <p class="text-xs leading-relaxed text-muted-foreground">
-                      远程地址需允许跨域（CORS）。保存后会立即加载并持久化到当前浏览器，不写入模型缓存。
-                    </p>
-                  </div>
-                </div>
-
-                <div class="mt-4">
-                  <label for="custom-model-url" class="sr-only">自定义模型地址</label>
-                  <div class="flex flex-col gap-2 sm:flex-row">
-                    <input
-                      id="custom-model-url"
-                      v-model="urlDraft"
-                      type="url"
-                      placeholder="https://example.com/lama_512_int8.onnx"
-                      class="h-9 min-w-0 flex-1 rounded-md border border-input bg-background/60 px-3 text-sm outline-none transition placeholder:text-muted-foreground/60 focus-visible:ring-2 focus-visible:ring-ring/60"
-                      :disabled="loading"
-                      @keydown.enter.prevent="applyCustom"
-                    />
-                    <div class="flex flex-wrap gap-2">
-                      <Button size="sm" :disabled="loading" @click="applyCustom">保存并加载</Button>
-                      <Button
-                        v-if="customModelUrl"
-                        variant="outline"
-                        size="sm"
-                        :disabled="loading"
-                        @click="resetCustom"
-                      >
-                        恢复默认
-                      </Button>
-                    </div>
-                  </div>
-                  <p v-if="localError" class="mt-2 text-xs text-destructive" role="alert">
-                    {{ localError }}
-                  </p>
-                  <p class="mt-2 text-xs text-muted-foreground">
-                    当前地址：
-                    <span class="break-all text-foreground/80">
-                      {{ customModelUrl || '未设置，使用默认来源' }}
-                    </span>
-                  </p>
-                </div>
-              </section>
-
-              <section class="rounded-2xl border border-border/80 bg-card/40 p-4 sm:p-5">
-                <div class="flex items-center justify-between gap-3">
-                  <h2 class="text-sm font-semibold">默认来源与加载顺序</h2>
-                  <Badge variant="outline">未设置自定义地址时</Badge>
-                </div>
-                <ol class="mt-3 grid gap-2 sm:grid-cols-2">
-                  <li
-                    v-for="(item, index) in defaultSources"
-                    :key="item.label"
-                    class="flex min-w-0 items-center gap-3 rounded-lg bg-background/60 px-3 py-2"
-                  >
-                    <span
-                      class="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-[11px] font-medium tabular text-muted-foreground"
-                    >
-                      {{ index + 1 }}
-                    </span>
-                    <span class="min-w-0">
-                      <span class="block text-xs font-medium">{{ item.label }}</span>
-                      <span class="block truncate text-[11px] text-muted-foreground">
-                        {{ item.detail }}
-                      </span>
-                    </span>
-                  </li>
-                </ol>
-                <p class="mt-3 text-xs leading-relaxed text-muted-foreground/80">
-                  站点本地资源位于 <code class="rounded bg-muted px-1 py-0.5 text-[11px]">public/models/</code
-                  >，可用 <code class="rounded bg-muted px-1 py-0.5 text-[11px]">npm run model:fetch</code>
-                  获取。清除浏览器缓存后会重新按顺序探测。
-                </p>
-              </section>
-            </div>
+            <div v-if="activeSection === 'model'" class="space-y-6"></div>
 
             <div v-else-if="activeSection === 'cache'" class="space-y-6">
               <section class="rounded-2xl border border-border bg-card/60 p-4 shadow-sm sm:p-5">
@@ -809,27 +363,6 @@ onBeforeUnmount(() => {
                     {{ cacheInfo ? cacheBytes : '0 B' }}
                   </span>
                 </div>
-
-                <dl class="mt-5 grid gap-3 sm:grid-cols-2">
-                  <div class="min-w-0 rounded-xl border border-border/80 bg-background/50 p-3">
-                    <dt class="text-[11px] text-muted-foreground">缓存命名空间</dt>
-                    <dd class="mt-1 truncate font-mono text-xs">{{ MODEL_CACHE_NAME }}</dd>
-                  </div>
-                  <div class="min-w-0 rounded-xl border border-border/80 bg-background/50 p-3">
-                    <dt class="text-[11px] text-muted-foreground">模型文件</dt>
-                    <dd class="mt-1 truncate font-mono text-xs">{{ MODEL_FILE }}</dd>
-                  </div>
-                  <div class="min-w-0 rounded-xl border border-border/80 bg-background/50 p-3">
-                    <dt class="text-[11px] text-muted-foreground">模型体积</dt>
-                    <dd class="mt-1 text-xs tabular">
-                      {{ formatBytes(modelStatus.bytes || MODEL_EXPECTED_BYTES) }}
-                    </dd>
-                  </div>
-                  <div class="min-w-0 rounded-xl border border-border/80 bg-background/50 p-3">
-                    <dt class="text-[11px] text-muted-foreground">当前页面来源</dt>
-                    <dd class="mt-1 truncate text-xs">{{ modelStatus.source || '尚未加载' }}</dd>
-                  </div>
-                </dl>
 
                 <div class="mt-5 flex flex-wrap gap-2">
                   <Button
@@ -874,7 +407,7 @@ onBeforeUnmount(() => {
                   </li>
                   <li class="flex items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
                     <Check class="mt-0.5 size-3.5 shrink-0 text-primary" />
-                    <span>自定义远程地址不会写入缓存；如果浏览器存储空间不足，缓存写入会静默跳过，不影响本次推理。</span>
+                    <span>如果浏览器存储空间不足，缓存写入会静默跳过，不影响本次推理。</span>
                   </li>
                 </ul>
               </section>
@@ -965,7 +498,7 @@ onBeforeUnmount(() => {
                   <div class="space-y-1">
                     <h2 class="text-sm font-semibold">主题偏好</h2>
                     <p class="text-xs leading-relaxed text-muted-foreground">
-                      当前选择会保存到当前浏览器的本地存储（<code class="rounded bg-muted px-1 py-0.5 text-[11px]">moonshine.theme</code>），并在编辑器与设置页之间同步。也可以使用页面右上角的图标快速切换。
+                      当前选择会保存到当前浏览器的本地存储（<code class="rounded bg-muted px-1 py-0.5 text-[11px]">paintx.theme</code>），并在编辑器与设置页之间同步。也可以使用页面右上角的图标快速切换。
                     </p>
                   </div>
                 </div>
@@ -985,91 +518,7 @@ onBeforeUnmount(() => {
               </section>
             </div>
 
-            <div v-else class="space-y-6">
-              <section class="rounded-2xl border border-border bg-card/60 p-4 shadow-sm sm:p-5">
-                <div class="flex items-start gap-3.5">
-                  <span
-                    class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"
-                  >
-                    <LockKeyhole class="size-5" />
-                  </span>
-                  <div class="space-y-1">
-                    <h2 class="text-sm font-semibold">图片不上传，推理在浏览器内完成</h2>
-                    <p class="text-xs leading-relaxed text-muted-foreground">
-                      Moonshine 使用 onnxruntime-web 在 Web Worker 中运行 LaMa 模型，图片解码、蒙版处理、推理与导出全部在本机完成。
-                    </p>
-                  </div>
-                </div>
-                <ul class="mt-5 grid gap-3 sm:grid-cols-2">
-                  <li class="rounded-xl border border-border/80 bg-background/50 p-3.5">
-                    <div class="flex items-center gap-2 text-xs font-medium">
-                      <ShieldCheck class="size-4 text-primary" />
-                      本地处理
-                    </div>
-                    <p class="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                      图片与蒙版不会发送到任何服务器；只有模型文件本身在首次使用时需要下载或从本地选择。
-                    </p>
-                  </li>
-                  <li class="rounded-xl border border-border/80 bg-background/50 p-3.5">
-                    <div class="flex items-center gap-2 text-xs font-medium">
-                      <Cpu class="size-4 text-primary" />
-                      WASM 推理
-                    </div>
-                    <p class="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                      模型以 512 × 512 的局部区域推理，适合擦除水印、文字与杂物；推理速度取决于设备性能与线程数。
-                    </p>
-                  </li>
-                  <li class="rounded-xl border border-border/80 bg-background/50 p-3.5">
-                    <div class="flex items-center gap-2 text-xs font-medium">
-                      <RefreshCw class="size-4 text-primary" />
-                      按来源加载
-                    </div>
-                    <p class="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                      默认优先使用浏览器缓存和站点本地模型，再回退到 Hugging Face 与 HF Mirror；也可以指定自定义地址。
-                    </p>
-                  </li>
-                  <li class="rounded-xl border border-border/80 bg-background/50 p-3.5">
-                    <div class="flex items-center gap-2 text-xs font-medium">
-                      <Info class="size-4 text-primary" />
-                      结果说明
-                    </div>
-                    <p class="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                      修复区域由模型根据上下文推断补全，并非恢复原始像素，复杂纹理或大面积遮挡可能需要多次修复。
-                    </p>
-                  </li>
-                </ul>
-              </section>
-
-              <section class="rounded-2xl border border-border/80 bg-card/40 p-4 sm:p-5">
-                <h2 class="text-sm font-semibold">模型规格</h2>
-                <dl class="mt-3 grid gap-3 text-xs sm:grid-cols-2">
-                  <div class="flex items-center justify-between gap-3 rounded-lg bg-background/60 px-3 py-2">
-                    <dt class="text-muted-foreground">模型</dt>
-                    <dd>LaMa · Large Mask Inpainting</dd>
-                  </div>
-                  <div class="flex items-center justify-between gap-3 rounded-lg bg-background/60 px-3 py-2">
-                    <dt class="text-muted-foreground">量化</dt>
-                    <dd>INT8 · ONNX</dd>
-                  </div>
-                  <div class="flex items-center justify-between gap-3 rounded-lg bg-background/60 px-3 py-2">
-                    <dt class="text-muted-foreground">输入尺寸</dt>
-                    <dd class="tabular">[1, 4, 512, 512]</dd>
-                  </div>
-                  <div class="flex items-center justify-between gap-3 rounded-lg bg-background/60 px-3 py-2">
-                    <dt class="text-muted-foreground">输出尺寸</dt>
-                    <dd class="tabular">[1, 3, 512, 512]</dd>
-                  </div>
-                  <div class="flex items-center justify-between gap-3 rounded-lg bg-background/60 px-3 py-2">
-                    <dt class="text-muted-foreground">模型体积</dt>
-                    <dd class="tabular">{{ formatBytes(MODEL_EXPECTED_BYTES) }}</dd>
-                  </div>
-                  <div class="flex items-center justify-between gap-3 rounded-lg bg-background/60 px-3 py-2">
-                    <dt class="text-muted-foreground">运行环境</dt>
-                    <dd>浏览器 WebAssembly</dd>
-                  </div>
-                </dl>
-              </section>
-            </div>
+            <div v-else class="space-y-6"></div>
           </div>
         </main>
       </div>

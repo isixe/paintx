@@ -1,5 +1,4 @@
 import {
-  CUSTOM_MODEL_URL_STORAGE_KEY,
   MODEL_CACHE_NAME,
   MODEL_ID_STORAGE_KEY,
   MODELS,
@@ -51,24 +50,6 @@ export async function readCachedModel(model: ModelDescriptor): Promise<ArrayBuff
   if (!response) return null;
   const buffer = await response.arrayBuffer();
   return buffer.byteLength > 1_000_000 ? buffer : null;
-}
-
-export function readCustomModelUrl(): string | null {
-  try {
-    return localStorage.getItem(CUSTOM_MODEL_URL_STORAGE_KEY);
-  } catch (error) {
-    console.warn('无法读取本地模型地址设置', error);
-    return null;
-  }
-}
-
-export function persistCustomModelUrl(url: string | null): void {
-  try {
-    if (url) localStorage.setItem(CUSTOM_MODEL_URL_STORAGE_KEY, url);
-    else localStorage.removeItem(CUSTOM_MODEL_URL_STORAGE_KEY);
-  } catch (error) {
-    console.warn('无法保存自定义模型地址', error);
-  }
 }
 
 export async function cacheModel(buffer: ArrayBuffer, model: ModelDescriptor): Promise<boolean> {
@@ -173,16 +154,10 @@ async function fetchWithProgress(
 
 export async function loadModelBuffer(options: {
   model: ModelDescriptor;
-  customUrl?: string | null;
   onProgress?: ProgressFn;
   signal?: AbortSignal;
 }): Promise<ModelLoadResult> {
-  const { model, customUrl, onProgress, signal } = options;
-
-  if (customUrl) {
-    const buffer = await fetchWithProgress(customUrl, onProgress, signal);
-    return { buffer, source: customUrl, cached: false };
-  }
+  const { model, onProgress, signal } = options;
 
   const cached = await readCachedModel(model);
   if (cached) {

@@ -52,7 +52,11 @@ export const MODELS: ModelDescriptor[] = [
 ];
 
 export const DEFAULT_MODEL_ID = MODELS[0].id;
-export const MODEL_ID_STORAGE_KEY = 'moonshine.model';
+export const MODEL_ID_STORAGE_KEY = 'paintx.model';
+
+export const MODEL_EXPECTED_BYTES = MODELS[0].expectedBytes;
+export const MODEL_FILE = MODELS[0].file;
+export const MODEL_SOURCES = MODELS[0].sources;
 
 export function getModelById(id: string | null | undefined): ModelDescriptor {
   return MODELS.find((model) => model.id === id) ?? MODELS[0];
@@ -63,16 +67,14 @@ export function localModelUrl(model: ModelDescriptor): string {
 }
 
 export function modelCacheKey(model: ModelDescriptor): string {
-  return `${import.meta.env.BASE_URL}__moonshine_cache__/${model.file}`;
+  return `${import.meta.env.BASE_URL}__paintx_cache__/${model.file}`;
 }
 
 export const MODEL_INPUT_SIZE = 512;
 
 export const ORT_ASSET_BASE = `${import.meta.env.BASE_URL}ort/`;
 
-export const MODEL_CACHE_NAME = 'moonshine-model-v1';
-
-export const CUSTOM_MODEL_URL_STORAGE_KEY = 'moonshine.customModelUrl';
+export const MODEL_CACHE_NAME = 'paintx-model-v1';
 
 export const MIN_BRUSH = 4;
 export const MAX_BRUSH = 240;

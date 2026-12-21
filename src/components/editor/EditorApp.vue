@@ -42,9 +42,7 @@ import {
   clearCachedModel,
   initialModelId,
   loadModelBuffer,
-  persistCustomModelUrl,
   persistSelectedModelId,
-  readCustomModelUrl,
 } from '@/lib/model';
 import { inpaintImage } from '@/lib/pipeline';
 import { initTheme, theme, toggleTheme } from '@/lib/theme';
@@ -87,7 +85,6 @@ const modelProgress = reactive({
 });
 const selectedModelId = ref(DEFAULT_MODEL_ID);
 const selectedModel = computed(() => getModelById(selectedModelId.value));
-const customModelUrl = ref<string | null>(null);
 const threadCount = ref(detectThreads());
 const isolated = ref(typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated);
 
@@ -202,7 +199,7 @@ function ensureModel(force = false): Promise<void> {
   if (!force && modelStatus.state === 'ready' && inpainter.isReady) return Promise.resolve();
   if (!force && modelPromise) return modelPromise;
   return trackModelLoad((onProgress, signal) =>
-    loadModelBuffer({ model: selectedModel.value, customUrl: customModelUrl.value, onProgress, signal }),
+    loadModelBuffer({ model: selectedModel.value, onProgress, signal }),
   );
 }
 
@@ -219,23 +216,6 @@ async function handleReloadModel() {
   }
 }
 
-async function handleUseCustom(url: string | null) {
-  if (processing.value) {
-    showToast('正在修复中，请稍后再更换模型', 'error');
-    return;
-  }
-  customModelUrl.value = url;
-  persistCustomModelUrl(url);
-  try {
-    await trackModelLoad((onProgress, signal) =>
-      loadModelBuffer({ model: selectedModel.value, customUrl: url, onProgress, signal }),
-    );
-    showToast(url ? '已切换到自定义模型' : '已恢复默认模型来源', 'success');
-  } catch (error) {
-    showToast(`模型加载失败：${errorMessage(error)}`, 'error');
-  }
-}
-
 async function handleSelectModel(id: string) {
   if (processing.value) {
     showToast('正在修复中，请稍后再切换模型', 'error');
@@ -244,10 +224,6 @@ async function handleSelectModel(id: string) {
   if (id === selectedModelId.value) return;
   selectedModelId.value = id;
   persistSelectedModelId(id);
-  if (customModelUrl.value) {
-    customModelUrl.value = null;
-    persistCustomModelUrl(null);
-  }
   try {
     await trackModelLoad((onProgress, signal) =>
       loadModelBuffer({ model: selectedModel.value, onProgress, signal }),
@@ -511,7 +487,6 @@ const modelBadge = computed(() => {
 onMounted(() => {
   initTheme();
   selectedModelId.value = initialModelId();
-  customModelUrl.value = readCustomModelUrl();
   window.addEventListener('paste', onPaste);
   window.addEventListener('dragover', preventWindowDrop);
   window.addEventListener('drop', preventWindowDrop);
@@ -551,7 +526,7 @@ onBeforeUnmount(() => {
     />
 
     <header
-      class="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border/80 bg-background/80 px-3 backdrop-blur-xl sm:px-4"
+      class="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 bg-background/80 px-3 backdrop-blur-xl sm:px-4"
     >
       <div class="flex min-w-0 items-center gap-2.5">
         <div

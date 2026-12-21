@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'astro/config';
 import vue from '@astrojs/vue';
 import tailwindcss from '@tailwindcss/vite';
+import vueDevTools from 'vite-plugin-vue-devtools';
 
 // Cross-origin isolation enables multi-threaded WebAssembly (SIMD + threads)
 // in onnxruntime-web. Hosts that cannot send these headers silently fall back
@@ -14,7 +15,7 @@ const isolationHeaders = {
 export default defineConfig({
   integrations: [vue()],
   vite: {
-    plugins: [tailwindcss()],
+    plugins: [tailwindcss(), vueDevTools()],
     resolve: {
       alias: {
         '@': fileURLToPath(new URL('./src', import.meta.url)),
