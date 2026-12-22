@@ -18,13 +18,127 @@ export interface ModelLoadResult {
 
 type ProgressFn = (loaded: number, total: number) => void;
 
-async function openModelCache(): Promise<Cache | null> {
+/**
+ * Model buffers persist in IndexedDB: it stores raw ArrayBuffers without
+ * wrapping them in synthetic Responses, and survives storage pressure
+ * better than the Cache API.
+ */
+const MODEL_DB_NAME = 'paintx-model-db-v1';
+const MODEL_STORE = 'models';
+const MIN_MODEL_BYTES = 1_000_000;
+
+interface StoredModel {
+  buffer: ArrayBuffer;
+  bytes: number;
+  cachedAt: number;
+}
+
+let dbPromise: Promise<IDBDatabase | null> | null = null;
+
+function openModelDb(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  dbPromise ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const request = indexedDB.open(MODEL_DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(MODEL_STORE)) db.createObjectStore(MODEL_STORE);
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  }).catch((error) => {
+    console.warn(t('warnOpenModelDb'), error);
+    return null;
+  });
+  return dbPromise;
+}
+
+function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function transactionDone(tx: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'));
+    tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'));
+  });
+}
+
+async function idbGetModel(model: ModelDescriptor): Promise<StoredModel | null> {
+  const db = await openModelDb();
+  if (!db) return null;
+  try {
+    const tx = db.transaction(MODEL_STORE, 'readonly');
+    const stored = await requestToPromise(
+      tx.objectStore(MODEL_STORE).get(model.id) as IDBRequest<StoredModel | undefined>,
+    );
+    await transactionDone(tx);
+    return stored ?? null;
+  } catch (error) {
+    console.warn(t('warnModelDbAccess'), error);
+    return null;
+  }
+}
+
+async function idbPutStored(model: ModelDescriptor, stored: StoredModel): Promise<boolean> {
+  const db = await openModelDb();
+  if (!db) return false;
+  try {
+    const tx = db.transaction(MODEL_STORE, 'readwrite');
+    tx.objectStore(MODEL_STORE).put(stored, model.id);
+    await transactionDone(tx);
+    return true;
+  } catch (error) {
+    console.warn(t('warnModelDbAccess'), error);
+    return false;
+  }
+}
+
+async function idbPutModel(model: ModelDescriptor, buffer: ArrayBuffer): Promise<boolean> {
+  return idbPutStored(model, { buffer, bytes: buffer.byteLength, cachedAt: Date.now() });
+}
+
+async function idbDeleteModel(model: ModelDescriptor): Promise<void> {
+  const db = await openModelDb();
+  if (!db) return;
+  try {
+    const tx = db.transaction(MODEL_STORE, 'readwrite');
+    tx.objectStore(MODEL_STORE).delete(model.id);
+    await transactionDone(tx);
+  } catch (error) {
+    console.warn(t('warnModelDbAccess'), error);
+  }
+}
+
+function legacyCacheEntryUrl(model: ModelDescriptor): string {
+  return new URL(modelCacheKey(model), location.origin).href;
+}
+
+/** One-time move of a model stored in the legacy Cache API into IndexedDB. */
+async function readLegacyCache(model: ModelDescriptor): Promise<StoredModel | null> {
   if (typeof caches === 'undefined') return null;
   try {
-    return await caches.open(MODEL_CACHE_NAME);
+    const cache = await caches.open(MODEL_CACHE_NAME);
+    const response = await cache.match(legacyCacheEntryUrl(model));
+    if (!response) return null;
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength <= MIN_MODEL_BYTES) return null;
+    const stored: StoredModel = { buffer, bytes: buffer.byteLength, cachedAt: Date.now() };
+    const migrated = await idbPutStored(model, stored);
+    if (migrated) await cache.delete(legacyCacheEntryUrl(model));
+    return stored;
   } catch {
     return null;
   }
+}
+
+async function loadStoredModel(model: ModelDescriptor): Promise<StoredModel | null> {
+  const stored = await idbGetModel(model);
+  if (stored && stored.bytes > MIN_MODEL_BYTES) return stored;
+  return readLegacyCache(model);
 }
 
 export function readSelectedModelId(): string | null {
@@ -69,33 +183,11 @@ export function persistFavoriteModelIds(ids: string[]): void {
 }
 
 export async function readCachedModel(model: ModelDescriptor): Promise<ArrayBuffer | null> {
-  const cache = await openModelCache();
-  if (!cache) return null;
-  const key = new URL(modelCacheKey(model), location.origin).href;
-  const response = await cache.match(key);
-  if (!response) return null;
-  const buffer = await response.arrayBuffer();
-  return buffer.byteLength > 1_000_000 ? buffer : null;
+  return (await loadStoredModel(model))?.buffer ?? null;
 }
 
 export async function cacheModel(buffer: ArrayBuffer, model: ModelDescriptor): Promise<boolean> {
-  const cache = await openModelCache();
-  if (!cache) return false;
-  const key = new URL(modelCacheKey(model), location.origin).href;
-  try {
-    await cache.put(
-      key,
-      new Response(buffer.slice(0), {
-        headers: {
-          'content-type': 'application/octet-stream',
-          'content-length': String(buffer.byteLength),
-        },
-      }),
-    );
-    return true;
-  } catch {
-    return false;
-  }
+  return idbPutModel(model, buffer.slice(0));
 }
 
 export interface CachedModelInfo {
@@ -103,21 +195,19 @@ export interface CachedModelInfo {
 }
 
 export async function inspectCachedModel(model: ModelDescriptor): Promise<CachedModelInfo | null> {
-  const cache = await openModelCache();
-  if (!cache) return null;
-  const key = new URL(modelCacheKey(model), location.origin).href;
-  const response = await cache.match(key);
-  if (!response) return null;
-  const reported = Number(response.headers.get('content-length') || 0);
-  if (reported > 1_000_000) return { bytes: reported };
-  const blob = await response.blob();
-  return blob.size > 1_000_000 ? { bytes: blob.size } : null;
+  const stored = await loadStoredModel(model);
+  return stored ? { bytes: stored.bytes } : null;
 }
 
 export async function clearCachedModel(model: ModelDescriptor): Promise<void> {
-  const cache = await openModelCache();
-  if (!cache) return;
-  await cache.delete(new URL(modelCacheKey(model), location.origin).href);
+  await idbDeleteModel(model);
+  if (typeof caches === 'undefined') return;
+  try {
+    const cache = await caches.open(MODEL_CACHE_NAME);
+    await cache.delete(legacyCacheEntryUrl(model));
+  } catch {
+    // best effort; the legacy entry is harmless if it cannot be removed
+  }
 }
 
 async function probeLocalModel(model: ModelDescriptor): Promise<boolean> {

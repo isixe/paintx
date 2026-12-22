@@ -72,6 +72,7 @@ export const MODEL_INPUT_SIZE = 512;
 
 export const ORT_ASSET_BASE = `${import.meta.env.BASE_URL}ort/`;
 
+/** Legacy Cache API bucket, kept only to migrate old entries into IndexedDB. */
 export const MODEL_CACHE_NAME = 'paintx-model-v1';
 
 export const MIN_BRUSH = 4;
