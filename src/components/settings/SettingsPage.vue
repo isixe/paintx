@@ -37,7 +37,9 @@ import {
   initialModelId,
   inspectCachedModel,
   loadModelBuffer,
+  persistDefaultModelId,
   persistSelectedModelId,
+  readDefaultModelId,
 } from '@/lib/model';
 import { applyTheme, initTheme, theme, toggleTheme } from '@/lib/theme';
 import { navigate } from 'astro:transitions/client';
@@ -117,6 +119,7 @@ const modelTasks = reactive<Record<string, ModelTask>>(
 const selectedModelId = ref(initialModelId());
 const selectedModel = computed(() => getModelById(selectedModelId.value));
 const selectedTask = computed(() => modelTasks[selectedModel.value.id]);
+const defaultModelId = ref(readDefaultModelId());
 
 const cachedModels = computed(() =>
   MODELS.filter((model) => modelTasks[model.id].cached),
@@ -178,9 +181,9 @@ function progressPercent(task: ModelTask): number {
 }
 
 function handleSetDefaultModel(model: ModelDescriptor) {
-  if (selectedModelId.value === model.id) return;
-  selectedModelId.value = model.id;
-  persistSelectedModelId(model.id);
+  if (defaultModelId.value === model.id) return;
+  defaultModelId.value = model.id;
+  persistDefaultModelId(model.id);
   showToast(t('toastDefaultModelSet', { label: model.label }), 'success');
 }
 
@@ -565,18 +568,18 @@ onBeforeUnmount(() => {
                       type="button"
                       class="inline-flex size-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
                       :class="
-                        model.id === selectedModelId
+                        model.id === defaultModelId
                           ? 'text-primary'
                           : 'text-muted-foreground hover:text-foreground'
                       "
-                      :aria-pressed="model.id === selectedModelId"
+                      :aria-pressed="model.id === defaultModelId"
                       :aria-label="t('setDefaultModel', { label: model.label })"
                       :title="t('setDefaultModel', { label: model.label })"
                       @click.stop="handleSetDefaultModel(model)"
                     >
                       <Pin
                         class="size-3.5"
-                        :fill="model.id === selectedModelId ? 'currentColor' : 'none'"
+                        :fill="model.id === defaultModelId ? 'currentColor' : 'none'"
                       />
                     </button>
                   </div>

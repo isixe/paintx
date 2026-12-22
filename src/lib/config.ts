@@ -50,6 +50,7 @@ export const MODELS: ModelDescriptor[] = [
 
 export const DEFAULT_MODEL_ID = MODELS[0].id;
 export const MODEL_ID_STORAGE_KEY = 'paintx.model';
+export const DEFAULT_MODEL_ID_STORAGE_KEY = 'paintx.default-model';
 
 export const MODEL_EXPECTED_BYTES = MODELS[0].expectedBytes;
 export const MODEL_FILE = MODELS[0].file;

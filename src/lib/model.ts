@@ -1,6 +1,7 @@
 import {
   MODEL_CACHE_NAME,
   MODEL_ID_STORAGE_KEY,
+  DEFAULT_MODEL_ID_STORAGE_KEY,
   MODELS,
   DEFAULT_MODEL_ID,
   localModelUrl,
@@ -157,6 +158,25 @@ export function persistSelectedModelId(id: string): void {
   }
 }
 
+export function readDefaultModelId(): string {
+  try {
+    const raw = localStorage.getItem(DEFAULT_MODEL_ID_STORAGE_KEY);
+    if (raw && MODELS.some((model) => model.id === raw)) return raw;
+    return DEFAULT_MODEL_ID;
+  } catch (error) {
+    console.warn(t('warnReadDefaultModel'), error);
+    return DEFAULT_MODEL_ID;
+  }
+}
+
+export function persistDefaultModelId(id: string): void {
+  try {
+    localStorage.setItem(DEFAULT_MODEL_ID_STORAGE_KEY, id);
+  } catch (error) {
+    console.warn(t('warnSaveDefaultModel'), error);
+  }
+}
+
 export async function readCachedModel(model: ModelDescriptor): Promise<ArrayBuffer | null> {
   return (await loadStoredModel(model))?.buffer ?? null;
 }
@@ -284,7 +304,9 @@ export async function loadModelBuffer(options: {
 }
 
 export function initialModelId(): string {
-  return readSelectedModelId() ?? DEFAULT_MODEL_ID;
+  const selectedId = readSelectedModelId();
+  if (selectedId && MODELS.some((model) => model.id === selectedId)) return selectedId;
+  return readDefaultModelId();
 }
 
 export const ALL_MODELS = MODELS;
