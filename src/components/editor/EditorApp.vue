@@ -17,11 +17,9 @@ import {
   Info,
   LoaderCircle,
   Moon,
-  Redo2,
   Settings2,
   Sparkles,
   Sun,
-  Undo2,
   CloudUpload,
   ZoomIn,
   ZoomOut,
@@ -600,41 +598,15 @@ onBeforeUnmount(() => {
           <ToolRail
             :tool="tool"
             :has-mask="hasMask"
+            :can-undo="historyState.canUndo"
+            :can-redo="historyState.canRedo"
             :disabled="processing || viewingOriginal"
             @update:tool="tool = $event"
             @clear="clearMask"
+            @undo="canvasStage?.undo()"
+            @redo="canvasStage?.redo()"
             @fit="canvasStage?.fitView()"
           />
-        </div>
-
-        <div
-          v-if="source"
-          class="absolute top-3 right-3 z-10 flex items-center gap-0.5 rounded-lg border border-border/80 bg-card/90 p-1 shadow-xl backdrop-blur-xl"
-          role="group"
-          :aria-label="t('historyActions')"
-        >
-          <button
-            type="button"
-            class="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35"
-            :title="t('undoTooltip')"
-            :aria-label="t('undo')"
-            :disabled="!historyState.canUndo || processing || viewingOriginal"
-            @click="canvasStage?.undo()"
-          >
-            <Undo2 class="size-3.5" />
-            {{ t('undo') }}
-          </button>
-          <button
-            type="button"
-            class="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35"
-            :title="t('redoTooltip')"
-            :aria-label="t('redo')"
-            :disabled="!historyState.canRedo || processing || viewingOriginal"
-            @click="canvasStage?.redo()"
-          >
-            <Redo2 class="size-3.5" />
-            {{ t('redo') }}
-          </button>
         </div>
 
         <div
