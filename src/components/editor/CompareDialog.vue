@@ -99,7 +99,7 @@ function render() {
   ctx.stroke();
 
   ctx.fillStyle = '#111827';
-  ctx.font = 'bold 13px ui-sans-serif, system-ui, sans-serif';
+  ctx.font = 'bold 15px ui-sans-serif, system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText('‹ ›', splitX, handleY + 1);
@@ -156,12 +156,12 @@ onBeforeUnmount(() => {
       >
         <canvas ref="canvasRef" class="block size-full"></canvas>
         <span
-          class="pointer-events-none absolute top-3 left-3 rounded-full border border-border/50 bg-background/80 px-2.5 py-1 text-[11px] font-medium text-foreground backdrop-blur"
+          class="pointer-events-none absolute top-3 left-3 rounded-full border border-border/50 bg-background/80 px-2.5 py-1 text-[13px] font-medium text-foreground backdrop-blur"
         >
           {{ t('viewOriginal') }}
         </span>
         <span
-          class="pointer-events-none absolute top-3 right-3 rounded-full bg-primary/90 px-2.5 py-1 text-[11px] font-medium text-primary-foreground backdrop-blur"
+          class="pointer-events-none absolute top-3 right-3 rounded-full bg-primary/90 px-2.5 py-1 text-[13px] font-medium text-primary-foreground backdrop-blur"
         >
           {{ t('viewResult') }}
         </span>

@@ -57,7 +57,7 @@ async function copyLog() {
         <div class="flex items-center gap-1.5">
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+            class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[13px] text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
             @click="copyLog"
           >
             <Check v-if="copied" class="size-3.5 text-success" />
@@ -75,7 +75,7 @@ async function copyLog() {
         </div>
       </header>
       <pre
-        class="max-h-52 overflow-auto p-3.5 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap text-destructive"
+        class="max-h-52 overflow-auto p-3.5 font-mono text-[13px] leading-relaxed break-words whitespace-pre-wrap text-destructive"
       >{{ log }}</pre>
     </section>
   </Transition>
