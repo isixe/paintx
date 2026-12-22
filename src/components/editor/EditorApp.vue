@@ -523,8 +523,29 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <div class="relative z-10 flex min-h-0 flex-1 flex-col lg:flex-row">
-      <main class="relative min-h-0 min-w-0 flex-1 overflow-hidden">
+    <div class="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-visible">
+      <div
+        v-if="source"
+        class="z-10 flex shrink-0 items-center justify-center border-b border-border/70 bg-background/90 py-2 lg:absolute lg:inset-y-0 lg:left-3 lg:border-0 lg:bg-transparent lg:py-0"
+      >
+        <ToolRail
+          :tool="tool"
+          :has-mask="hasMask"
+          :can-undo="historyState.canUndo"
+          :can-redo="historyState.canRedo"
+          :disabled="processing || viewingOriginal"
+          @update:tool="tool = $event"
+          @clear="clearMask"
+          @undo="canvasStage?.undo()"
+          @redo="canvasStage?.redo()"
+          @fit="canvasStage?.fitView()"
+        />
+      </div>
+
+      <main
+        class="relative min-h-0 min-w-0 overflow-hidden lg:flex-1"
+        :class="source ? 'h-[52dvh] shrink-0 lg:h-auto' : 'flex-1'"
+      >
         <CanvasStage
           v-if="source && displayImage"
           ref="canvasStage"
@@ -540,24 +561,6 @@ onBeforeUnmount(() => {
         <EmptyState v-else-if="!loadingImage" @pick="openFilePicker" />
         <div v-else class="flex h-full items-center justify-center">
           <LoaderCircle class="size-6 animate-spin text-primary" />
-        </div>
-
-        <div
-          v-if="source"
-          class="absolute top-14 left-1/2 z-10 -translate-x-1/2 lg:top-1/2 lg:left-3 lg:-translate-x-0 lg:-translate-y-1/2"
-        >
-          <ToolRail
-            :tool="tool"
-            :has-mask="hasMask"
-            :can-undo="historyState.canUndo"
-            :can-redo="historyState.canRedo"
-            :disabled="processing || viewingOriginal"
-            @update:tool="tool = $event"
-            @clear="clearMask"
-            @undo="canvasStage?.undo()"
-            @redo="canvasStage?.redo()"
-            @fit="canvasStage?.fitView()"
-          />
         </div>
 
         <div
@@ -669,7 +672,7 @@ onBeforeUnmount(() => {
         />
       </aside>
 
-      <div v-if="source" class="h-[44dvh] shrink-0 border-t border-border/80 bg-white lg:hidden">
+      <div v-if="source" class="shrink-0 border-t border-border/80 bg-white lg:hidden">
         <SidePanel
           v-model:feather="featherPx"
           v-model:output-format="outputFormat"
