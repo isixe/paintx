@@ -10,3 +10,4 @@ public/ort/*
 .env
 .env.*
 !.env.example
+.history

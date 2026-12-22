@@ -20,7 +20,6 @@ import {
   Settings2,
   Sparkles,
   Sun,
-  Upload,
   CloudUpload,
   ZoomIn,
   ZoomOut,
@@ -568,10 +567,9 @@ onBeforeUnmount(() => {
           <Settings2 class="size-3.5 text-muted-foreground" />
         </a>
 
-        <Button size="sm" @click="openFilePicker">
-          <ImagePlus v-if="source" class="size-4" />
-          <Upload v-else class="size-4" />
-          <span class="hidden sm:inline">{{ source ? '更换图片' : '选择图片' }}</span>
+        <Button v-if="source" size="sm" @click="openFilePicker">
+          <ImagePlus class="size-4" />
+          <span class="hidden sm:inline">更换图片</span>
         </Button>
       </div>
     </header>
