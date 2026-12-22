@@ -848,13 +848,13 @@ onBeforeUnmount(() => {
                     </span>
                   </div>
                   <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    默认外观。明亮背景与青色强调色，适合日间和光线充足的环境。
+                    默认外观。明亮背景与翠绿色强调色，适合日间和光线充足的环境。
                   </p>
                   <div class="mt-4 grid grid-cols-4 gap-1.5" aria-hidden="true">
                     <span class="h-9 rounded-md border border-black/10 bg-[oklch(0.985_0.002_250)]" />
                     <span class="h-9 rounded-md border border-black/10 bg-[oklch(1_0_0)]" />
                     <span class="h-9 rounded-md border border-black/10 bg-[oklch(0.955_0.005_250)]" />
-                    <span class="h-9 rounded-md border border-black/10 bg-[oklch(0.62_0.13_200)]" />
+                    <span class="h-9 rounded-md border border-black/10 bg-[oklch(0.56_0.13_160)]" />
                   </div>
                 </button>
 
@@ -884,13 +884,13 @@ onBeforeUnmount(() => {
                     </span>
                   </div>
                   <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    保留原有深色视觉样式。深灰背景与更亮的青色强调色，适合夜间使用。
+                    保留原有深色视觉样式。深灰背景与更亮的翠绿色强调色，适合夜间使用。
                   </p>
                   <div class="mt-4 grid grid-cols-4 gap-1.5" aria-hidden="true">
                     <span class="h-9 rounded-md border border-white/10 bg-[oklch(0.155_0.008_260)]" />
                     <span class="h-9 rounded-md border border-white/10 bg-[oklch(0.185_0.009_260)]" />
                     <span class="h-9 rounded-md border border-white/10 bg-[oklch(0.245_0.01_260)]" />
-                    <span class="h-9 rounded-md border border-white/10 bg-[oklch(0.82_0.125_195)]" />
+                    <span class="h-9 rounded-md border border-white/10 bg-[oklch(0.74_0.14_160)]" />
                   </div>
                 </button>
               </section>
