@@ -59,14 +59,7 @@ let restoreToken = 0;
 let resizeObserver: ResizeObserver | null = null;
 
 const wrapperClass = computed(() => [
-  'checkerboard relative h-full w-full touch-none overflow-hidden select-none',
-  props.tool === 'pan' || isPanning.value
-    ? isPanning.value
-      ? 'cursor-grabbing'
-      : 'cursor-grab'
-    : props.busy
-      ? 'cursor-default'
-      : 'cursor-crosshair',
+  'checkerboard relative h-full w-full touch-none overflow-hidden select-none cursor-none',
 ]);
 
 function clamp(value: number, min: number, max: number) {
@@ -670,7 +663,7 @@ defineExpose({
     />
     <div
       v-if="brushMenu"
-      class="absolute z-30 w-56 rounded-xl border border-border bg-card/95 p-3 shadow-2xl backdrop-blur-xl"
+      class="absolute z-30 w-56 cursor-default rounded-xl border border-border bg-card/95 p-3 shadow-2xl backdrop-blur-xl"
       :style="{ left: `${brushMenu.x}px`, top: `${brushMenu.y}px` }"
       role="dialog"
       :aria-label="t('sideBrushSize')"
