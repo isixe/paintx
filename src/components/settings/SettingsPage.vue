@@ -22,6 +22,7 @@ import {
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
+import GithubIcon from '@/components/ui/GithubIcon.vue';
 import LanguageMenu from '@/components/ui/LanguageMenu.vue';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { MODELS, getModelById, type ModelDescriptor } from '@/lib/config';
@@ -400,6 +401,17 @@ onBeforeUnmount(() => {
           <ArrowLeft class="size-4" />
           <span class="hidden sm:inline">{{ t('backToEditor') }}</span>
           <span class="sm:hidden">{{ t('back') }}</span>
+        </a>
+
+        <a
+          href="https://github.com/isixe/paintx"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex size-8 items-center justify-center rounded-full border border-border bg-card/60 text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+          :title="t('githubRepo')"
+          :aria-label="t('githubRepo')"
+        >
+          <GithubIcon class="size-4" />
         </a>
       </div>
     </header>

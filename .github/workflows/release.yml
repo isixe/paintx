@@ -9,8 +9,18 @@ permissions:
   contents: write
 
 jobs:
-  build-windows-portable:
-    runs-on: windows-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: --win portable
+          - os: ubuntu-latest
+            args: --linux AppImage
+          - os: macos-latest
+            args: --mac dmg
+    runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -18,22 +28,45 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci || npm ci
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
 
       - name: Build web app
         run: npm run build
 
-      - name: Build Windows portable executable
-        run: npx electron-builder --win portable
+      - name: Build desktop package
+        run: npx electron-builder ${{ matrix.args }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.os }}
+          path: release/PaintX-*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          merge-multiple: true
+          path: release-artifacts
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
           body_path: CHANGELOG.md
-          files: release/*.exe
+          files: release-artifacts/PaintX-*
