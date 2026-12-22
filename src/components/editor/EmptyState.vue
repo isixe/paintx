@@ -8,11 +8,6 @@ const emit = defineEmits<{ pick: [] }>();
   <div class="flex h-full w-full items-center justify-center overflow-y-auto p-6">
     <div class="w-full max-w-xl space-y-8 text-center">
       <div class="space-y-3">
-        <div
-          class="mx-auto flex size-14 items-center justify-center rounded-2xl border border-primary/25 bg-primary/10 text-primary shadow-[0_0_40px_-10px_color-mix(in_oklch,var(--primary)_60%,transparent)]"
-        >
-          <Sparkles class="size-6" />
-        </div>
         <div class="space-y-1.5">
           <h1 class="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
             擦除水印，修复画面
