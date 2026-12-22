@@ -22,7 +22,6 @@ import {
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
-import LanguageMenu from '@/components/ui/LanguageMenu.vue';
 import { buttonVariants } from '@/components/ui/button-variants';
 import {
   MODELS,
@@ -128,38 +127,6 @@ const sortedModels = computed(() => {
   );
 });
 
-const checkedIds = ref<string[]>([]);
-const checkedSet = computed(() => new Set(checkedIds.value));
-const checkedModels = computed(() =>
-  sortedModels.value.filter((model) => checkedSet.value.has(model.id)),
-);
-const allChecked = computed(
-  () => MODELS.length > 0 && MODELS.every((model) => checkedSet.value.has(model.id)),
-);
-const someChecked = computed(() => checkedIds.value.length > 0 && !allChecked.value);
-const batchDownloadTargets = computed(() =>
-  checkedModels.value.filter(
-    (model) =>
-      !modelTasks[model.id].cached && modelTasks[model.id].status !== 'downloading',
-  ),
-);
-const batchDeleteTargets = computed(() =>
-  checkedModels.value.filter(
-    (model) => modelTasks[model.id].cached && modelTasks[model.id].status !== 'downloading',
-  ),
-);
-const batchDeleteBlocked = computed(() =>
-  checkedModels.value.some((model) => modelTasks[model.id].status === 'downloading'),
-);
-const batchDownloading = computed(() =>
-  checkedModels.value.some((model) => modelTasks[model.id].status === 'downloading'),
-);
-const allCheckedFavorite = computed(
-  () =>
-    checkedModels.value.length > 0 &&
-    checkedModels.value.every((model) => favoriteSet.value.has(model.id)),
-);
-
 const cachedModels = computed(() =>
   MODELS.filter((model) => modelTasks[model.id].cached),
 );
@@ -248,42 +215,6 @@ function toggleFavorite(model: ModelDescriptor) {
     currentlyFavorite
       ? t('toastFavoriteRemoved', { label: model.label })
       : t('toastFavoriteAdded', { label: model.label }),
-    'info',
-  );
-}
-
-function isChecked(id: string): boolean {
-  return checkedSet.value.has(id);
-}
-
-function toggleChecked(id: string) {
-  checkedIds.value = checkedSet.value.has(id)
-    ? checkedIds.value.filter((item) => item !== id)
-    : [...checkedIds.value, id];
-}
-
-function toggleSelectAll() {
-  checkedIds.value = allChecked.value ? [] : MODELS.map((model) => model.id);
-}
-
-function handleBatchFavorite() {
-  const targets = checkedModels.value;
-  if (!targets.length) {
-    showToast(t('toastSelectModelsFirst'), 'info');
-    return;
-  }
-
-  const targetIds = targets.map((model) => model.id);
-  const shouldFavorite = !allCheckedFavorite.value;
-  const next = shouldFavorite
-    ? [...new Set([...favoriteIds.value, ...targetIds])]
-    : favoriteIds.value.filter((id) => !targetIds.includes(id));
-  favoriteIds.value = next;
-  persistFavoriteModelIds(next);
-  showToast(
-    shouldFavorite
-      ? t('toastBatchFavorited', { count: targets.length })
-      : t('toastBatchUnfavorited', { count: targets.length }),
     'info',
   );
 }
@@ -379,52 +310,21 @@ async function handleDownloadModel(
   }
 }
 
-async function handleBatchDownload() {
-  const targets = batchDownloadTargets.value;
-  if (!targets.length) {
-    showToast(t('toastAllCachedOrDownloading'), 'info');
-    return;
-  }
-
-  await Promise.all(
-    targets.map((model) => handleDownloadModel(model, { force: false, notify: false })),
-  );
-  const downloaded = targets.filter((model) => modelTasks[model.id].cached).length;
-  const failed = targets.length - downloaded;
-
-  if (failed > 0) {
-    showToast(t('toastBatchDownloadDone', { success: downloaded, failed }), 'error');
-  } else {
-    showToast(t('toastModelsDownloaded', { count: downloaded }), 'success');
-  }
+function handleCardDownload(model: ModelDescriptor) {
+  const task = modelTasks[model.id];
+  if (task.status === 'downloading') return;
+  void handleDownloadModel(model, { force: task.cached });
 }
 
-async function handleBatchDelete() {
-  const targets = batchDeleteTargets.value;
-  if (!targets.length) {
-    showToast(t('toastSelectCachedModels'), 'info');
-    return;
-  }
-
-  const results = await Promise.allSettled(targets.map((model) => clearCachedModel(model)));
-  let deleted = 0;
-  let failed = 0;
-
-  results.forEach((result, index) => {
-    const model = targets[index];
-    if (result.status === 'rejected') {
-      failed += 1;
-      errorLog.value = formatErrorLog(result.reason, t('errBatchDelete', { label: model.label }));
-      return;
-    }
+async function handleDeleteModel(model: ModelDescriptor) {
+  const task = modelTasks[model.id];
+  if (!task.cached || task.status === 'downloading') return;
+  try {
+    await clearCachedModel(model);
     Object.assign(modelTasks[model.id], createTask(model));
-    deleted += 1;
-  });
-
-  if (failed > 0) {
-    showToast(t('toastBatchDeleteDone', { success: deleted, failed }), 'error');
-  } else {
-    showToast(t('toastModelsDeleted', { count: deleted }), 'info');
+    showToast(t('toastModelsDeleted', { count: 1 }), 'info');
+  } catch (error) {
+    errorLog.value = formatErrorLog(error, t('errClearCacheFor', { label: model.label }));
   }
 }
 
@@ -528,8 +428,6 @@ onBeforeUnmount(() => {
           <Moon v-else class="size-4" />
         </button>
 
-        <LanguageMenu />
-
         <a
           href="/"
           :class="cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5')"
@@ -548,14 +446,11 @@ onBeforeUnmount(() => {
           class="shrink-0 border-b border-border/80 bg-card/40 lg:flex lg:h-full lg:w-64 lg:flex-col lg:border-r lg:border-b-0"
         >
           <div class="flex min-w-0 flex-col gap-3 p-3 sm:p-4 lg:flex-1 lg:gap-5 lg:p-5">
-            <div class="hidden min-w-0 lg:flex lg:items-start lg:justify-between lg:gap-2">
-              <div class="min-w-0">
-                <p class="text-sm font-semibold tracking-tight">{{ t('settingsTitle') }}</p>
-                <p class="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                  {{ t('settingsSidebarDescription') }}
-                </p>
-              </div>
-              <LanguageMenu align="start" />
+            <div class="hidden min-w-0 lg:block">
+              <p class="text-sm font-semibold tracking-tight">{{ t('settingsTitle') }}</p>
+              <p class="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                {{ t('settingsSidebarDescription') }}
+              </p>
             </div>
 
             <nav class="flex gap-1 overflow-x-auto pb-0.5 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0" :aria-label="t('settingsNav')">
@@ -592,9 +487,6 @@ onBeforeUnmount(() => {
         <main class="min-h-0 min-w-0 flex-1 overflow-y-auto">
           <div class="mx-auto w-full max-w-3xl p-4 sm:p-6 lg:p-8">
             <header class="mb-6 space-y-1.5">
-              <p class="text-[11px] font-semibold tracking-[0.18em] text-primary uppercase">
-                {{ t('settingsBreadcrumb', { section: activeMeta.label }) }}
-              </p>
               <h1 class="text-xl font-semibold tracking-tight sm:text-2xl">
                 {{ activeMeta.heading }}
               </h1>
@@ -608,9 +500,6 @@ onBeforeUnmount(() => {
                 <div class="flex flex-wrap items-start justify-between gap-3">
                   <div class="min-w-0">
                     <h2 class="text-sm font-semibold">{{ t('modelListHeading') }}</h2>
-                    <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      {{ t('modelListDescription') }}
-                    </p>
                   </div>
                   <div class="flex shrink-0 flex-wrap items-center gap-2">
                     <Badge v-if="favoriteIds.length" variant="warning">
@@ -621,64 +510,6 @@ onBeforeUnmount(() => {
                 </div>
                 <div class="mt-4">
                   <div class="min-w-0 space-y-3">
-                    <div class="rounded-xl border border-border/70 bg-background/60 p-2.5">
-                      <div class="flex items-center justify-between gap-2 px-0.5">
-                        <label class="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
-                          <input
-                            type="checkbox"
-                            class="size-3.5 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-                            :checked="allChecked"
-                            :indeterminate.prop="someChecked"
-                            :aria-label="t('selectAllModels')"
-                            @change="toggleSelectAll"
-                          />
-                          {{ t('selectAll') }}
-                        </label>
-                        <span class="text-[11px] tabular text-muted-foreground">
-                          {{
-                            checkedIds.length
-                              ? t('selectedCount', { selected: checkedIds.length, total: MODELS.length })
-                              : t('totalCount', { count: MODELS.length })
-                          }}
-                        </span>
-                      </div>
-                      <div class="mt-2 flex flex-wrap gap-1.5">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          :disabled="!batchDownloadTargets.length"
-                          @click="handleBatchDownload"
-                        >
-                          <LoaderCircle v-if="batchDownloading" class="size-3.5 animate-spin" />
-                          <Download v-else class="size-3.5" />
-                          {{ t('batchDownload') }}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          class="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                          :disabled="!batchDeleteTargets.length || batchDeleteBlocked"
-                          @click="handleBatchDelete"
-                        >
-                          <Trash class="size-3.5" />
-                          {{ t('batchDelete') }}
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          :disabled="!checkedModels.length"
-                          @click="handleBatchFavorite"
-                        >
-                          <Star
-                            class="size-3.5"
-                            :class="allCheckedFavorite ? 'text-warning' : undefined"
-                            :fill="allCheckedFavorite ? 'currentColor' : 'none'"
-                          />
-                          {{ allCheckedFavorite ? t('unfavorite') : t('batchFavorite') }}
-                        </Button>
-                      </div>
-                    </div>
-
                     <ul class="space-y-2.5">
                       <li
                         v-for="model in sortedModels"
@@ -686,13 +517,6 @@ onBeforeUnmount(() => {
                         class="rounded-xl border border-border/70 bg-background/60 p-3 transition hover:border-border"
                       >
                         <div class="flex items-start gap-2.5">
-                          <input
-                            type="checkbox"
-                            class="mt-0.5 size-3.5 shrink-0 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-                            :checked="isChecked(model.id)"
-                            :aria-label="t('selectModelAria', { label: model.label })"
-                            @change="toggleChecked(model.id)"
-                          />
                           <div class="min-w-0 flex-1">
                             <span class="flex flex-wrap items-center gap-1.5">
                               <span class="text-xs font-medium text-foreground">{{ model.label }}</span>
@@ -703,28 +527,66 @@ onBeforeUnmount(() => {
                               {{ model.id === 'lama-512-fp16' ? t('modelDescFp16') : t('modelDescInt8') }}
                             </span>
                           </div>
-                          <button
-                            type="button"
-                            class="inline-flex size-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-                            :class="
-                              isFavorite(model.id)
-                                ? 'text-warning'
-                                : 'text-muted-foreground hover:text-foreground'
-                            "
-                            :aria-pressed="isFavorite(model.id)"
-                            :aria-label="
-                              isFavorite(model.id)
-                                ? t('toastFavoriteRemoved', { label: model.label })
-                                : t('toastFavoriteAdded', { label: model.label })
-                            "
-                            :title="isFavorite(model.id) ? t('unfavorite') : t('favorite')"
-                            @click="toggleFavorite(model)"
-                          >
-                            <Star
-                              class="size-3.5"
-                              :fill="isFavorite(model.id) ? 'currentColor' : 'none'"
-                            />
-                          </button>
+                          <div class="flex shrink-0 items-center gap-0.5">
+                            <button
+                              type="button"
+                              class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                              :disabled="modelTasks[model.id].status === 'downloading'"
+                              :title="
+                                modelTasks[model.id].cached
+                                  ? t('reloadFromSource')
+                                  : t('modelDownload', { label: model.label })
+                              "
+                              :aria-label="
+                                modelTasks[model.id].cached
+                                  ? t('reloadFromSource')
+                                  : t('modelDownload', { label: model.label })
+                              "
+                              @click="handleCardDownload(model)"
+                            >
+                              <LoaderCircle
+                                v-if="modelTasks[model.id].status === 'downloading'"
+                                class="size-3.5 animate-spin"
+                              />
+                              <RefreshCw v-else-if="modelTasks[model.id].cached" class="size-3.5" />
+                              <Download v-else class="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                              :disabled="
+                                !modelTasks[model.id].cached ||
+                                modelTasks[model.id].status === 'downloading'
+                              "
+                              :title="t('modelDelete', { label: model.label })"
+                              :aria-label="t('modelDelete', { label: model.label })"
+                              @click="handleDeleteModel(model)"
+                            >
+                              <Trash class="size-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              class="inline-flex size-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                              :class="
+                                isFavorite(model.id)
+                                  ? 'text-warning'
+                                  : 'text-muted-foreground hover:text-foreground'
+                              "
+                              :aria-pressed="isFavorite(model.id)"
+                              :aria-label="
+                                isFavorite(model.id)
+                                  ? t('toastFavoriteRemoved', { label: model.label })
+                                  : t('toastFavoriteAdded', { label: model.label })
+                              "
+                              :title="isFavorite(model.id) ? t('unfavorite') : t('favorite')"
+                              @click="toggleFavorite(model)"
+                            >
+                              <Star
+                                class="size-3.5"
+                                :fill="isFavorite(model.id) ? 'currentColor' : 'none'"
+                              />
+                            </button>
+                          </div>
                         </div>
 
                         <div

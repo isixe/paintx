@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
-import { Check, ChevronDown, CircleCheck } from '@lucide/vue';
+import { ChevronDown, CircleCheck } from '@lucide/vue';
 import {
   SelectContent,
   SelectIcon,
   SelectItem,
-  SelectItemIndicator,
   SelectItemText,
   SelectPortal,
   SelectRoot,
@@ -64,14 +63,9 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
             v-for="option in props.options"
             :key="option.value"
             :value="option.value"
-            class="relative flex w-full cursor-pointer select-none items-center rounded-md py-1.5 pr-8 pl-2.5 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+            class="flex w-full cursor-pointer select-none items-center gap-2 rounded-md py-1.5 pr-2.5 pl-2.5 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
           >
-            <CircleCheck
-              v-if="option.done"
-              class="size-3.5 shrink-0 text-success"
-              aria-hidden="true"
-            />
-            <div class="flex min-w-0 flex-col">
+            <div class="flex min-w-0 flex-1 flex-col">
               <SelectItemText>{{ option.label }}</SelectItemText>
               <span
                 v-if="option.description"
@@ -80,9 +74,11 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
                 {{ option.description }}
               </span>
             </div>
-            <SelectItemIndicator class="absolute right-2 inline-flex items-center">
-              <Check class="size-3.5" />
-            </SelectItemIndicator>
+            <CircleCheck
+              v-if="option.done"
+              class="size-3.5 shrink-0 text-success"
+              aria-hidden="true"
+            />
           </SelectItem>
         </SelectViewport>
       </SelectContent>
