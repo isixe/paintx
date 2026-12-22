@@ -69,8 +69,6 @@ const hasMask = ref(false);
 const historyState = reactive({ canUndo: false, canRedo: false });
 const viewInfo = reactive({
   zoom: 1,
-  cursorX: null as number | null,
-  cursorY: null as number | null,
 });
 
 const modelStatus = reactive<ModelStatus>({
@@ -368,14 +366,8 @@ function onHistoryChange(state: { canUndo: boolean; canRedo: boolean }) {
   historyState.canRedo = state.canRedo;
 }
 
-function onViewChange(state: {
-  zoom: number;
-  cursorX: number | null;
-  cursorY: number | null;
-}) {
+function onViewChange(state: { zoom: number }) {
   viewInfo.zoom = state.zoom;
-  viewInfo.cursorX = state.cursorX;
-  viewInfo.cursorY = state.cursorY;
 }
 
 function clearMask() {
@@ -804,9 +796,6 @@ onBeforeUnmount(() => {
       <div class="flex shrink-0 items-center gap-3">
         <span v-if="source" class="hidden tabular md:inline">
           {{ t('footerZoom', { percent: Math.round(viewInfo.zoom * 100) }) }}
-        </span>
-        <span v-if="viewInfo.cursorX !== null" class="hidden tabular lg:inline">
-          {{ viewInfo.cursorX }}, {{ viewInfo.cursorY }}
         </span>
         <span class="inline-flex items-center gap-1.5">
           <Cpu class="size-3" />

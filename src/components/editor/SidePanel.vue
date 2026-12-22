@@ -82,7 +82,7 @@ const hint = computed(() => {
   }
   if (props.modelState === 'error') return t('hintError');
   if (props.processing) return t('hintProcessing');
-  if (!props.hasMask) return t('hintNoMask');
+  if (!props.hasMask) return '';
   return t('hintReady');
 });
 
@@ -158,7 +158,7 @@ function onFormatChange(value: string) {
           </div>
         </div>
 
-        <p class="text-xs leading-relaxed text-muted-foreground">{{ hint }}</p>
+        <p v-if="hint" class="text-xs leading-relaxed text-muted-foreground">{{ hint }}</p>
 
         <div
           v-if="props.lastInferenceMs"

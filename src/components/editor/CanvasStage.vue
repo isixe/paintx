@@ -20,7 +20,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   'mask-change': [value: boolean];
   'history-change': [value: { canUndo: boolean; canRedo: boolean }];
-  'view-change': [value: { zoom: number; cursorX: number | null; cursorY: number | null }];
+  'view-change': [value: { zoom: number }];
   'update:brushSize': [value: number];
 }>();
 
@@ -83,11 +83,7 @@ function emitHistory() {
 }
 
 function emitView() {
-  emit('view-change', {
-    zoom: zoom.value,
-    cursorX: cursorImg ? Math.round(cursorImg.x) : null,
-    cursorY: cursorImg ? Math.round(cursorImg.y) : null,
-  });
+  emit('view-change', { zoom: zoom.value });
 }
 
 function toImagePoint(clientX: number, clientY: number) {
