@@ -536,7 +536,7 @@ onBeforeUnmount(() => {
           <div class="flex items-center gap-1.5">
             <span class="truncate text-sm font-semibold tracking-tight">PaintX</span>
           </div>
-          <p class="hidden truncate text-[11px] text-muted-foreground sm:block">
+          <p class="hidden truncate text-[13px] text-muted-foreground sm:block">
             {{ t('appSubtitle') }}
           </p>
         </div>
@@ -558,7 +558,7 @@ onBeforeUnmount(() => {
 
         <a
           href="/settings"
-          class="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-card/60 px-3 text-xs transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+          class="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-card/60 px-3 text-[12px] transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
           :title="t('settingsLinkTitle', { status: modelBadge.text })"
           :aria-label="t('openSettings')"
         >
@@ -685,7 +685,7 @@ onBeforeUnmount(() => {
           >
             <ZoomOut class="size-4" />
           </button>
-          <span class="min-w-10 text-center text-[11px] tabular text-muted-foreground">
+          <span class="min-w-10 text-center text-[13px] tabular text-muted-foreground">
             {{ Math.round(viewInfo.zoom * 100) }}%
           </span>
           <button
@@ -727,7 +727,7 @@ onBeforeUnmount(() => {
 
       <aside
         v-if="source"
-        class="hidden w-[21.5rem] shrink-0 border-l border-border/80 bg-card/30 lg:block"
+        class="hidden w-[21.5rem] shrink-0 border-l border-border/80 bg-white lg:block"
       >
         <SidePanel
           v-model:feather="featherPx"
@@ -755,7 +755,7 @@ onBeforeUnmount(() => {
 
       <div
         v-if="source"
-        class="h-[44dvh] shrink-0 border-t border-border/80 bg-card/30 lg:hidden"
+        class="h-[44dvh] shrink-0 border-t border-border/80 bg-white lg:hidden"
       >
         <SidePanel
           v-model:feather="featherPx"

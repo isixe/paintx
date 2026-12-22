@@ -42,7 +42,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
     <SelectTrigger
       :class="
         cn(
-          'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-background/60 px-3 py-2 text-sm shadow-xs outline-none transition focus-visible:ring-2 focus-visible:ring-ring/60 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[placeholder]:text-muted-foreground',
+          'flex h-9 w-full items-center justify-between gap-2 rounded-md border border-input bg-background/60 px-3 py-2 text-[14px] shadow-xs outline-none transition focus-visible:ring-2 focus-visible:ring-ring/60 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[placeholder]:text-muted-foreground',
           props.class,
         )
       "
@@ -63,13 +63,13 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
             v-for="option in props.options"
             :key="option.value"
             :value="option.value"
-            class="flex w-full cursor-pointer select-none items-center gap-2 rounded-md py-1.5 pr-2.5 pl-2.5 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+            class="flex w-full cursor-pointer select-none items-center gap-2 rounded-md py-1.5 pr-2.5 pl-2.5 text-[14px] outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
           >
             <div class="flex min-w-0 flex-1 flex-col">
               <SelectItemText>{{ option.label }}</SelectItemText>
               <span
                 v-if="option.description"
-                class="text-xs leading-snug text-muted-foreground"
+                class="text-[12px] leading-snug text-muted-foreground"
               >
                 {{ option.description }}
               </span>

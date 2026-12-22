@@ -115,10 +115,10 @@ function onFormatChange(value: string) {
 </script>
 
 <template>
-  <div class="flex h-full flex-col bg-card/30">
-    <div class="flex shrink-0 flex-col gap-2 border-b border-border/70 bg-card/40 p-3">
+  <div class="flex h-full flex-col bg-white">
+    <div class="flex shrink-0 flex-col gap-2 border-b border-border/70 bg-white p-3">
       <Button
-        class="w-full"
+        class="w-full text-[14px]"
         :disabled="processDisabled"
         @click="emit('process')"
       >
@@ -128,7 +128,7 @@ function onFormatChange(value: string) {
       </Button>
       <Button
         variant="outline"
-        class="w-full"
+        class="w-full text-[14px]"
         :disabled="!props.hasMask || props.processing"
         @click="emit('clearMask')"
       >
@@ -140,7 +140,7 @@ function onFormatChange(value: string) {
     <div class="flex-1 space-y-6 overflow-y-auto p-4">
       <section class="space-y-3">
         <div>
-          <span class="mb-[5px] block text-xs text-muted-foreground">{{ t('sideModel') }}</span>
+          <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideModel') }}</span>
           <Select
             :model-value="selectedModel"
             :options="modelOptions"
@@ -150,7 +150,7 @@ function onFormatChange(value: string) {
         </div>
 
         <div v-if="props.modelState === 'loading'" class="space-y-1.5">
-          <div class="flex items-center justify-between text-xs text-muted-foreground">
+          <div class="flex items-center justify-between text-[12px] text-muted-foreground">
             <span>{{ props.modelProgressLabel }}</span>
             <span class="tabular">{{ Math.round(props.modelProgress * 100) }}%</span>
           </div>
@@ -164,7 +164,7 @@ function onFormatChange(value: string) {
 
         <div
           v-else-if="props.modelState === 'error'"
-          class="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive"
+          class="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-[12px] text-destructive"
         >
           <div class="flex items-start gap-2">
             <CircleExclamationPoint class="mt-0.5 size-4 shrink-0" />
@@ -181,11 +181,11 @@ function onFormatChange(value: string) {
           </div>
         </div>
 
-        <p v-if="hint" class="text-xs leading-relaxed text-muted-foreground">{{ hint }}</p>
+        <p v-if="hint" class="text-[12px] leading-relaxed text-muted-foreground">{{ hint }}</p>
 
         <div
           v-if="props.lastInferenceMs"
-          class="flex items-center justify-between rounded-md bg-muted/50 px-2.5 py-1.5 text-xs text-muted-foreground"
+          class="flex items-center justify-between rounded-md bg-muted/50 px-2.5 py-1.5 text-[12px] text-muted-foreground"
         >
           <span>{{ t('sideLastInference') }}</span>
           <span class="tabular text-foreground/85">
@@ -196,7 +196,7 @@ function onFormatChange(value: string) {
 
       <section class="space-y-4">
         <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-xs">
+          <div class="flex items-center justify-between text-[12px]">
             <span class="text-muted-foreground">{{ t('sideFeather') }}</span>
             <span class="tabular text-foreground/80">
               {{ feather === 0 ? t('auto') : `${feather} px` }}
@@ -209,7 +209,7 @@ function onFormatChange(value: string) {
       <section class="space-y-3">
         <div class="space-y-3">
           <div>
-            <span class="mb-[5px] block text-xs text-muted-foreground">{{ t('sideFormat') }}</span>
+            <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideFormat') }}</span>
             <Select
               :model-value="outputFormat"
               :options="formatOptions"
@@ -217,13 +217,13 @@ function onFormatChange(value: string) {
             />
           </div>
           <div v-if="outputFormat !== 'image/png'">
-            <span class="mb-[5px] block text-xs text-muted-foreground">{{ t('sideQuality', { quality }) }}</span>
+            <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideQuality', { quality }) }}</span>
             <Slider v-model="quality" :min="40" :max="100" :step="1" />
           </div>
         </div>
 
         <Button
-          class="w-full"
+          class="w-full text-[14px]"
           :disabled="!props.hasResult || props.processing"
           @click="emit('exportResult')"
         >
