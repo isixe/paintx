@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
-import { Check, ChevronDown } from '@lucide/vue';
+import { Check, ChevronDown, CircleCheck } from '@lucide/vue';
 import {
   SelectContent,
   SelectIcon,
@@ -19,6 +19,8 @@ export interface SelectOption {
   value: string;
   label: string;
   description?: string;
+  /** Marks the option as completed/available, e.g. a downloaded model. */
+  done?: boolean;
 }
 
 const props = defineProps<{
@@ -64,6 +66,11 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
             :value="option.value"
             class="relative flex w-full cursor-pointer select-none items-center rounded-md py-1.5 pr-8 pl-2.5 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
           >
+            <CircleCheck
+              v-if="option.done"
+              class="size-3.5 shrink-0 text-success"
+              aria-hidden="true"
+            />
             <div class="flex min-w-0 flex-col">
               <SelectItemText>{{ option.label }}</SelectItemText>
               <span

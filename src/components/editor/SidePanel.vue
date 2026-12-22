@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
-import { computed } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import {
   CircleExclamationPoint,
   Download,
@@ -13,6 +13,7 @@ import Select from '@/components/ui/Select.vue';
 import Slider from '@/components/ui/Slider.vue';
 import { MODELS, getModelById } from '@/lib/config';
 import { formatBytes } from '@/lib/image';
+import { inspectCachedModel } from '@/lib/model';
 import type { ModelStatus, OutputFormat } from '@/lib/types';
 
 const props = defineProps<{
@@ -49,11 +50,33 @@ const formatOptions = computed(() => [
 ]);
 
 const currentModel = computed(() => getModelById(props.selectedModel));
+
+const cachedModelIds = ref<Set<string>>(new Set());
+
+async function refreshCachedModels() {
+  const entries = await Promise.all(
+    MODELS.map(async (model) => [model.id, (await inspectCachedModel(model)) !== null] as const),
+  );
+  cachedModelIds.value = new Set(entries.filter(([, cached]) => cached).map(([id]) => id));
+}
+
+onMounted(() => {
+  void refreshCachedModels();
+});
+
+watch(
+  () => props.modelState,
+  (state) => {
+    if (state === 'ready') void refreshCachedModels();
+  },
+);
+
 const modelOptions = computed(() =>
   MODELS.map((model) => ({
     value: model.id,
     label: model.label,
     description: `${model.id === 'lama-512-fp16' ? t('modelDescFp16') : t('modelDescInt8')} · ${formatBytes(model.expectedBytes)}`,
+    done: cachedModelIds.value.has(model.id),
   })),
 );
 
@@ -116,8 +139,8 @@ function onFormatChange(value: string) {
 
     <div class="flex-1 space-y-6 overflow-y-auto p-4">
       <section class="space-y-3">
-        <div class="space-y-[5px]">
-          <span class="text-xs text-muted-foreground">{{ t('sideModel') }}</span>
+        <div>
+          <span class="mb-[5px] block text-xs text-muted-foreground">{{ t('sideModel') }}</span>
           <Select
             :model-value="selectedModel"
             :options="modelOptions"
@@ -185,16 +208,16 @@ function onFormatChange(value: string) {
 
       <section class="space-y-3">
         <div class="space-y-3">
-          <div class="space-y-[5px]">
-            <span class="text-xs text-muted-foreground">{{ t('sideFormat') }}</span>
+          <div>
+            <span class="mb-[5px] block text-xs text-muted-foreground">{{ t('sideFormat') }}</span>
             <Select
               :model-value="outputFormat"
               :options="formatOptions"
               @update:model-value="onFormatChange"
             />
           </div>
-          <div v-if="outputFormat !== 'image/png'" class="space-y-[5px]">
-            <span class="text-xs text-muted-foreground">{{ t('sideQuality', { quality }) }}</span>
+          <div v-if="outputFormat !== 'image/png'">
+            <span class="mb-[5px] block text-xs text-muted-foreground">{{ t('sideQuality', { quality }) }}</span>
             <Slider v-model="quality" :min="40" :max="100" :step="1" />
           </div>
         </div>
