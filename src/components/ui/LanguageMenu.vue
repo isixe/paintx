@@ -21,6 +21,7 @@ const props = withDefaults(
   {
     side: 'bottom',
     align: 'end',
+    triggerClass: undefined,
   },
 );
 

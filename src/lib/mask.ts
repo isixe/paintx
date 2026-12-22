@@ -81,11 +81,7 @@ export function computeRoi(bounds: Rect, imageWidth: number, imageHeight: number
  * Soft alpha ramp derived from the painted mask. It is used as a
  * destination-in clip so the inpainted patch fades into the original.
  */
-export function createFeatherMask(
-  mask: HTMLCanvasElement,
-  roi: Rect,
-  featherPx: number,
-): HTMLCanvasElement {
+export function createFeatherMask(mask: HTMLCanvasElement, roi: Rect, featherPx: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, roi.w);
   canvas.height = Math.max(1, roi.h);

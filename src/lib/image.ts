@@ -16,11 +16,7 @@ export async function loadImageFile(file: File): Promise<ImageSource> {
   };
 }
 
-export function canvasToBlob(
-  canvas: HTMLCanvasElement,
-  format: OutputFormat,
-  quality = 0.92,
-): Promise<Blob> {
+export function canvasToBlob(canvas: HTMLCanvasElement, format: OutputFormat, quality = 0.92): Promise<Blob> {
   return new Promise((resolve, reject) => {
     canvas.toBlob(
       (blob) => {

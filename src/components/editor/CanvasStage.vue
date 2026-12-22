@@ -43,7 +43,6 @@ const cursorIndex = ref(-1);
 const brushMenu = ref<{ x: number; y: number } | null>(null);
 
 let cursor: { x: number; y: number } | null = null;
-let cursorImg: { x: number; y: number } | null = null;
 let rafId = 0;
 
 type Interaction = 'idle' | 'paint' | 'pan';
@@ -60,11 +59,7 @@ let resizeObserver: ResizeObserver | null = null;
 
 const wrapperClass = computed(() => [
   'checkerboard relative h-full w-full touch-none overflow-hidden select-none',
-  props.tool === 'rect'
-    ? 'cursor-crosshair'
-    : props.tool === 'pan'
-      ? 'cursor-grab'
-      : 'cursor-none',
+  props.tool === 'rect' ? 'cursor-crosshair' : props.tool === 'pan' ? 'cursor-grab' : 'cursor-none',
 ]);
 
 function clamp(value: number, min: number, max: number) {
@@ -411,7 +406,10 @@ function onPointerDown(event: PointerEvent) {
     interaction = 'pan';
     isPanning.value = true;
     panStart = { x: event.clientX, y: event.clientY, panX: panX.value, panY: panY.value };
-    cursor = { x: event.clientX - canvas.getBoundingClientRect().left, y: event.clientY - canvas.getBoundingClientRect().top };
+    cursor = {
+      x: event.clientX - canvas.getBoundingClientRect().left,
+      y: event.clientY - canvas.getBoundingClientRect().top,
+    };
     scheduleRender();
     return;
   }

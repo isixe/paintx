@@ -154,7 +154,7 @@ onBeforeUnmount(() => {
         ref="frameRef"
         class="relative h-[54vh] min-h-[260px] w-full overflow-hidden rounded-lg border border-border bg-secondary dark:bg-[oklch(0.13_0.006_260)]"
       >
-        <canvas ref="canvasRef" class="block size-full"></canvas>
+        <canvas ref="canvasRef" class="block size-full" />
         <span
           class="pointer-events-none absolute top-3 left-3 rounded-full border border-border/50 bg-background/80 px-2.5 py-1 text-[13px] font-medium text-foreground backdrop-blur"
         >
@@ -179,7 +179,9 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="flex flex-wrap items-center justify-end gap-2">
-      <Button variant="outline" @click="emit('update:open', false)">{{ t('close') }}</Button>
+      <Button variant="outline" @click="emit('update:open', false)">
+        {{ t('close') }}
+      </Button>
       <Button @click="emit('export')">
         <Download class="size-4" />
         {{ t('exportResult') }}

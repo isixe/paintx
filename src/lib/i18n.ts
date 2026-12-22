@@ -18,9 +18,7 @@ function readStoredLocale(): Locale | null {
 function detectBrowserLocale(): Locale {
   if (typeof navigator === 'undefined') return 'zh';
   const languages =
-    navigator.languages && navigator.languages.length > 0
-      ? navigator.languages
-      : [navigator.language];
+    navigator.languages && navigator.languages.length > 0 ? navigator.languages : [navigator.language];
   const primary = (languages[0] || 'zh').toLowerCase();
   return primary.startsWith('zh') ? 'zh' : 'en';
 }

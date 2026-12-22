@@ -12,7 +12,13 @@ const props = withDefaults(
     disabled?: boolean;
     title?: string;
   }>(),
-  { variant: 'default', size: 'default', type: 'button' },
+  {
+    variant: 'default',
+    size: 'default',
+    type: 'button',
+    class: undefined,
+    title: undefined,
+  },
 );
 </script>
 

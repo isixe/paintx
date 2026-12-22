@@ -1,13 +1,5 @@
 <script setup lang="ts">
-import {
-  computed,
-  nextTick,
-  onBeforeUnmount,
-  onMounted,
-  reactive,
-  ref,
-  shallowRef,
-} from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue';
 import {
   Check,
   CircleExclamationPoint,
@@ -37,13 +29,7 @@ import { errorMessage, formatErrorLog } from '@/lib/error-log';
 import { initLocale, t } from '@/lib/i18n';
 import { canvasToBlob, downloadBlob, extensionFor, formatBytes, loadImageFile } from '@/lib/image';
 import { Inpainter, detectThreads } from '@/lib/inpainter';
-import {
-  cacheModel,
-  clearCachedModel,
-  initialModelId,
-  loadModelBuffer,
-  persistSelectedModelId,
-} from '@/lib/model';
+import { initialModelId, loadModelBuffer, persistSelectedModelId } from '@/lib/model';
 import { inpaintImage } from '@/lib/pipeline';
 import { initTheme, theme, toggleTheme } from '@/lib/theme';
 import type { ImageSource, ModelStatus, OutputFormat, ToolMode } from '@/lib/types';
@@ -188,8 +174,7 @@ async function runModelLoad(loader: ModelLoader): Promise<void> {
 }
 
 function trackModelLoad(loader: ModelLoader): Promise<void> {
-  let promise: Promise<void>;
-  promise = runModelLoad(loader).finally(() => {
+  const promise = runModelLoad(loader).finally(() => {
     if (modelPromise === promise) modelPromise = null;
   });
   modelPromise = promise;
@@ -232,43 +217,6 @@ async function handleSelectModel(id: string) {
     showToast(t('toastModelSwitched', { label: selectedModel.value.label }), 'success');
   } catch (error) {
     showToast(t('toastModelLoadFailed', { error: errorMessage(error) }), 'error');
-  }
-}
-
-async function handleLoadModelFile(file: File) {
-  if (processing.value) {
-    showToast(t('toastProcessingModelChange'), 'error');
-    return;
-  }
-  if (file.size < 1_000_000) {
-    showToast(t('toastInvalidOnnx'), 'error');
-    return;
-  }
-  try {
-    const buffer = await file.arrayBuffer();
-    await trackModelLoad(async (onProgress) => {
-      onProgress(buffer.byteLength, buffer.byteLength);
-      const cached = await cacheModel(buffer, selectedModel.value);
-      return { buffer, source: t('sourceLocalFile', { name: file.name }), cached };
-    });
-    showToast(t('toastLocalModelLoaded'), 'success');
-  } catch (error) {
-    showToast(t('toastModelLoadFailed', { error: errorMessage(error) }), 'error');
-  }
-}
-
-async function handleClearCache() {
-  if (processing.value) {
-    showToast(t('toastProcessingModelChange'), 'error');
-    return;
-  }
-  try {
-    await clearCachedModel(selectedModel.value);
-    modelStatus.cached = false;
-    showToast(t('toastModelCacheCleared'), 'info');
-  } catch (error) {
-    errorLog.value = formatErrorLog(error, t('errClearModelCache'));
-    showToast(t('toastClearCacheFailed', { error: errorMessage(error) }), 'error');
   }
 }
 
@@ -425,10 +373,7 @@ async function handleProcess() {
     }
     await nextTick();
     hasMask.value = false;
-    showToast(
-      t('toastProcessSuccess', { seconds: (outcome.inferenceMs / 1000).toFixed(1) }),
-      'success',
-    );
+    showToast(t('toastProcessSuccess', { seconds: (outcome.inferenceMs / 1000).toFixed(1) }), 'success');
   } catch (error) {
     errorLog.value = formatErrorLog(error, t('errInpaintFailed'));
     showToast(t('toastInpaintFailed', { error: errorMessage(error) }), 'error');
@@ -513,13 +458,7 @@ onBeforeUnmount(() => {
     @dragleave="onDragLeave"
     @drop="onDrop"
   >
-    <input
-      ref="fileInput"
-      type="file"
-      :accept="acceptAttr"
-      class="hidden"
-      @change="onFileInputChange"
-    />
+    <input ref="fileInput" type="file" :accept="acceptAttr" class="hidden" @change="onFileInputChange" />
 
     <header
       class="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 bg-background/80 px-3 backdrop-blur-xl sm:px-4"
@@ -578,8 +517,8 @@ onBeforeUnmount(() => {
           v-if="source && displayImage"
           ref="canvasStage"
           v-model:tool="tool"
-          :image="stageImage"
           v-model:brush-size="brushSize"
+          :image="stageImage"
           :mask-visible="true"
           :busy="processing || viewingOriginal"
           @mask-change="hasMask = $event"
@@ -686,21 +625,14 @@ onBeforeUnmount(() => {
                 {{ stage === 'inference' ? t('processingInference') : t('processingPrepare') }}
               </p>
               <p class="text-xs text-muted-foreground">
-                {{
-                  stage === 'inference'
-                    ? t('processingInferenceDesc')
-                    : t('processingPrepareDesc')
-                }}
+                {{ stage === 'inference' ? t('processingInferenceDesc') : t('processingPrepareDesc') }}
               </p>
             </div>
           </div>
         </div>
       </main>
 
-      <aside
-        v-if="source"
-        class="hidden w-[21.5rem] shrink-0 border-l border-border/80 bg-white lg:block"
-      >
+      <aside v-if="source" class="hidden w-[21.5rem] shrink-0 border-l border-border/80 bg-white lg:block">
         <SidePanel
           v-model:feather="featherPx"
           v-model:output-format="outputFormat"
@@ -725,10 +657,7 @@ onBeforeUnmount(() => {
         />
       </aside>
 
-      <div
-        v-if="source"
-        class="h-[44dvh] shrink-0 border-t border-border/80 bg-white lg:hidden"
-      >
+      <div v-if="source" class="h-[44dvh] shrink-0 border-t border-border/80 bg-white lg:hidden">
         <SidePanel
           v-model:feather="featherPx"
           v-model:output-format="outputFormat"
@@ -784,7 +713,9 @@ onBeforeUnmount(() => {
         class="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-primary/60 bg-card/80 px-8 py-6 text-center"
       >
         <CloudUpload class="size-8 text-primary" />
-        <p class="text-sm font-medium">{{ t('dropOpen') }}</p>
+        <p class="text-sm font-medium">
+          {{ t('dropOpen') }}
+        </p>
         <p class="text-xs text-muted-foreground">PNG · JPEG · WebP · AVIF</p>
       </div>
     </div>

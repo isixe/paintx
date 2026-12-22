@@ -37,7 +37,9 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>();
         "
       >
         <div class="flex flex-col gap-1.5 pr-8">
-          <DialogTitle class="text-base font-semibold tracking-tight">{{ props.title }}</DialogTitle>
+          <DialogTitle class="text-base font-semibold tracking-tight">
+            {{ props.title }}
+          </DialogTitle>
           <DialogDescription v-if="props.description" class="text-sm leading-relaxed text-muted-foreground">
             {{ props.description }}
           </DialogDescription>

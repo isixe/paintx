@@ -76,7 +76,7 @@ async function copyLog() {
       </header>
       <pre
         class="max-h-52 overflow-auto p-3.5 font-mono text-[13px] leading-relaxed break-words whitespace-pre-wrap text-destructive"
-      >{{ log }}</pre>
+        >{{ log }}</pre>
     </section>
   </Transition>
 </template>

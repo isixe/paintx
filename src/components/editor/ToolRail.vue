@@ -1,16 +1,7 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
 import { computed, type Component } from 'vue';
-import {
-  Brush,
-  Eraser,
-  Hand,
-  Maximize2,
-  Redo2,
-  SquareDashed,
-  Trash,
-  Undo2,
-} from '@lucide/vue';
+import { Brush, Eraser, Hand, Maximize2, Redo2, SquareDashed, Trash, Undo2 } from '@lucide/vue';
 import Tooltip from '@/components/ui/Tooltip.vue';
 import { cn } from '@/lib/cn';
 import type { ToolMode } from '@/lib/types';
@@ -66,7 +57,7 @@ function onSelect(value: ToolMode) {
       </button>
     </Tooltip>
 
-    <span class="mx-1 h-6 w-px bg-border lg:h-px lg:w-6" aria-hidden="true"></span>
+    <span class="mx-1 h-6 w-px bg-border lg:h-px lg:w-6" aria-hidden="true" />
 
     <Tooltip :content="t('clearMask')" side="left">
       <button
@@ -80,7 +71,7 @@ function onSelect(value: ToolMode) {
       </button>
     </Tooltip>
 
-    <span class="mx-1 h-6 w-px bg-border lg:h-px lg:w-6" aria-hidden="true"></span>
+    <span class="mx-1 h-6 w-px bg-border lg:h-px lg:w-6" aria-hidden="true" />
 
     <Tooltip :content="t('undoTooltip')" side="left">
       <button
@@ -106,7 +97,7 @@ function onSelect(value: ToolMode) {
       </button>
     </Tooltip>
 
-    <span class="mx-1 h-6 w-px bg-border lg:h-px lg:w-6" aria-hidden="true"></span>
+    <span class="mx-1 h-6 w-px bg-border lg:h-px lg:w-6" aria-hidden="true" />
 
     <Tooltip :content="t('fitView')" side="left">
       <button

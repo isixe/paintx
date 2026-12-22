@@ -67,18 +67,11 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
           >
             <div class="flex min-w-0 flex-1 flex-col">
               <SelectItemText>{{ option.label }}</SelectItemText>
-              <span
-                v-if="option.description"
-                class="text-[12px] leading-snug text-muted-foreground"
-              >
+              <span v-if="option.description" class="text-[12px] leading-snug text-muted-foreground">
                 {{ option.description }}
               </span>
             </div>
-            <CircleCheck
-              v-if="option.done"
-              class="size-3.5 shrink-0 text-success"
-              aria-hidden="true"
-            />
+            <CircleCheck v-if="option.done" class="size-3.5 shrink-0 text-success" aria-hidden="true" />
           </SelectItem>
         </SelectViewport>
       </SelectContent>

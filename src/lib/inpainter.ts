@@ -39,7 +39,10 @@ export class Inpainter {
   private info: { threads: number; isolated: boolean } = { threads: 1, isolated: false };
   private pending = new Map<
     number,
-    { resolve: (value: { data: Uint8ClampedArray<ArrayBuffer>; ms: number }) => void; reject: (error: Error) => void }
+    {
+      resolve: (value: { data: Uint8ClampedArray<ArrayBuffer>; ms: number }) => void;
+      reject: (error: Error) => void;
+    }
   >();
   private initWaiter: {
     resolve: () => void;
