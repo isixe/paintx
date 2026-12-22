@@ -531,11 +531,11 @@ onBeforeUnmount(() => {
                       <div class="flex shrink-0 items-center gap-1.5">
                         <button
                           type="button"
-                          class="inline-flex size-7 items-center justify-center rounded-md border transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                          class="inline-flex size-7 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
                           :class="
                             isFavorite(model.id)
-                              ? 'border-warning/40 bg-warning/10 text-warning'
-                              : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground'
+                              ? 'text-warning'
+                              : 'text-muted-foreground hover:text-foreground'
                           "
                           :aria-pressed="isFavorite(model.id)"
                           :aria-label="isFavorite(model.id) ? `取消收藏 ${model.label}` : `收藏 ${model.label}`"
