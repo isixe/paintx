@@ -27,6 +27,7 @@ const zh = {
   undo: '撤销',
   redoTooltip: '重做 · Ctrl+Shift+Z',
   redo: '重做',
+  historyActions: '历史操作',
   clearMask: '清空蒙版',
   fitView: '适应窗口',
 
@@ -272,6 +273,7 @@ const en: Record<MessageKey, string> = {
   undo: 'Undo',
   redoTooltip: 'Redo · Ctrl+Shift+Z',
   redo: 'Redo',
+  historyActions: 'History actions',
   clearMask: 'Clear mask',
   fitView: 'Fit to window',
 

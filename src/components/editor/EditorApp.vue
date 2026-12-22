@@ -17,9 +17,12 @@ import {
   Info,
   LoaderCircle,
   Moon,
+  Redo2,
   Settings2,
   Sparkles,
   Sun,
+  Trash,
+  Undo2,
   CloudUpload,
   ZoomIn,
   ZoomOut,
@@ -28,7 +31,6 @@ import EmptyState from '@/components/editor/EmptyState.vue';
 import SidePanel from '@/components/editor/SidePanel.vue';
 import ToolRail from '@/components/editor/ToolRail.vue';
 import CanvasStage from '@/components/editor/CanvasStage.vue';
-import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
 import LanguageMenu from '@/components/ui/LanguageMenu.vue';
@@ -113,6 +115,21 @@ type ModelLoader = (
 const acceptAttr = ACCEPTED_IMAGE_TYPES.join(',');
 const modelProgressRatio = ref(0);
 const viewingOriginal = computed(() => showOriginal.value && Boolean(resultBitmap.value && source.value));
+const processDisabled = computed(
+  () =>
+    !source.value ||
+    processing.value ||
+    viewingOriginal.value ||
+    modelStatus.state !== 'ready',
+);
+const processLabel = computed(() => {
+  if (processing.value) {
+    return stage.value === 'inference' ? t('processInpainting') : t('processPreparing');
+  }
+  if (viewingOriginal.value) return t('processViewingOriginal');
+  if (modelStatus.state === 'loading') return t('processModelLoading');
+  return t('processStart');
+});
 const stageImage = computed<ImageBitmap | null>(() => {
   if (viewingOriginal.value && source.value) return source.value.bitmap;
   return displayImage.value;
@@ -542,11 +559,26 @@ onBeforeUnmount(() => {
         <div class="min-w-0 leading-tight">
           <div class="flex items-center gap-1.5">
             <span class="truncate text-sm font-semibold tracking-tight">PaintX</span>
-            <Badge variant="outline" class="hidden sm:inline-flex">Web</Badge>
           </div>
           <p class="hidden truncate text-[11px] text-muted-foreground sm:block">
             {{ t('appSubtitle') }}
           </p>
+        </div>
+        <div v-if="source" class="ml-2 flex shrink-0 items-center gap-2">
+          <Button size="sm" :disabled="processDisabled" @click="handleProcess">
+            <LoaderCircle v-if="processing" class="size-4 animate-spin" />
+            <Sparkles v-else class="size-4" />
+            <span class="hidden sm:inline">{{ processLabel }}</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            :disabled="!hasMask || processing"
+            @click="clearMask"
+          >
+            <Trash class="size-3.5" />
+            <span class="hidden sm:inline">{{ t('clearMask') }}</span>
+          </Button>
         </div>
       </div>
 
@@ -589,7 +621,7 @@ onBeforeUnmount(() => {
           ref="canvasStage"
           v-model:tool="tool"
           :image="stageImage"
-          :brush-size="brushSize"
+          v-model:brush-size="brushSize"
           :mask-visible="true"
           :busy="processing || viewingOriginal"
           @mask-change="hasMask = $event"
@@ -603,20 +635,46 @@ onBeforeUnmount(() => {
 
         <div
           v-if="source"
-          class="absolute top-3 left-1/2 z-10 -translate-x-1/2 lg:top-1/2 lg:left-3 lg:-translate-x-0 lg:-translate-y-1/2"
+          class="absolute top-14 left-1/2 z-10 -translate-x-1/2 lg:top-1/2 lg:left-3 lg:-translate-x-0 lg:-translate-y-1/2"
         >
           <ToolRail
             :tool="tool"
-            :can-undo="historyState.canUndo"
-            :can-redo="historyState.canRedo"
             :has-mask="hasMask"
             :disabled="processing || viewingOriginal"
             @update:tool="tool = $event"
-            @undo="canvasStage?.undo()"
-            @redo="canvasStage?.redo()"
             @clear="clearMask"
             @fit="canvasStage?.fitView()"
           />
+        </div>
+
+        <div
+          v-if="source"
+          class="absolute top-3 right-3 z-10 flex items-center gap-0.5 rounded-lg border border-border/80 bg-card/90 p-1 shadow-xl backdrop-blur-xl"
+          role="group"
+          :aria-label="t('historyActions')"
+        >
+          <button
+            type="button"
+            class="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35"
+            :title="t('undoTooltip')"
+            :aria-label="t('undo')"
+            :disabled="!historyState.canUndo || processing || viewingOriginal"
+            @click="canvasStage?.undo()"
+          >
+            <Undo2 class="size-3.5" />
+            {{ t('undo') }}
+          </button>
+          <button
+            type="button"
+            class="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-35"
+            :title="t('redoTooltip')"
+            :aria-label="t('redo')"
+            :disabled="!historyState.canRedo || processing || viewingOriginal"
+            @click="canvasStage?.redo()"
+          >
+            <Redo2 class="size-3.5" />
+            {{ t('redo') }}
+          </button>
         </div>
 
         <div
@@ -728,10 +786,8 @@ onBeforeUnmount(() => {
           :model-progress="modelProgressRatio"
           :model-progress-label="modelProgress.label"
           :last-inference-ms="lastInferenceMs"
-          @process="handleProcess"
           @export-result="exportResult"
           @retry-model="handleReloadModel"
-          @clear-mask="clearMask"
           @select-model="handleSelectModel"
         />
       </aside>
@@ -757,10 +813,8 @@ onBeforeUnmount(() => {
           :model-progress="modelProgressRatio"
           :model-progress-label="modelProgress.label"
           :last-inference-ms="lastInferenceMs"
-          @process="handleProcess"
           @export-result="exportResult"
           @retry-model="handleReloadModel"
-          @clear-mask="clearMask"
           @select-model="handleSelectModel"
         />
       </div>

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import Slider from '@/components/ui/Slider.vue';
+import { t } from '@/lib/i18n';
 import { hasMaskContent } from '@/lib/mask';
 import type { ToolMode } from '@/lib/types';
 
@@ -19,6 +21,7 @@ const emit = defineEmits<{
   'mask-change': [value: boolean];
   'history-change': [value: { canUndo: boolean; canRedo: boolean }];
   'view-change': [value: { zoom: number; cursorX: number | null; cursorY: number | null }];
+  'update:brushSize': [value: number];
 }>();
 
 const containerRef = ref<HTMLDivElement | null>(null);
@@ -37,6 +40,7 @@ const panY = ref(0);
 const hasMask = ref(false);
 const history = ref<Blob[]>([]);
 const cursorIndex = ref(-1);
+const brushMenu = ref<{ x: number; y: number } | null>(null);
 
 let cursor: { x: number; y: number } | null = null;
 let cursorImg: { x: number; y: number } | null = null;
@@ -398,6 +402,7 @@ function fillRectMask(start: { x: number; y: number }, end: { x: number; y: numb
 }
 
 function onPointerDown(event: PointerEvent) {
+  if (event.button === 0) brushMenu.value = null;
   const canvas = canvasRef.value;
   if (!canvas || !props.image) return;
   if (event.button !== 0 && event.button !== 1) return;
@@ -509,8 +514,28 @@ function onPointerLeave() {
   }
 }
 
+function onContextMenu(event: MouseEvent) {
+  event.preventDefault();
+  if (!props.image || props.busy) return;
+  if (props.tool !== 'brush' && props.tool !== 'erase') return;
+  const container = containerRef.value;
+  if (!container) return;
+  const rect = container.getBoundingClientRect();
+  const menuWidth = 224;
+  const menuHeight = 92;
+  brushMenu.value = {
+    x: clamp(event.clientX - rect.left, 8, Math.max(8, rect.width - menuWidth - 8)),
+    y: clamp(event.clientY - rect.top, 8, Math.max(8, rect.height - menuHeight - 8)),
+  };
+}
+
+function setBrushSize(value: number) {
+  emit('update:brushSize', value);
+}
+
 function onWheel(event: WheelEvent) {
   if (!props.image) return;
+  brushMenu.value = null;
   event.preventDefault();
   const canvas = canvasRef.value;
   if (!canvas) return;
@@ -520,6 +545,7 @@ function onWheel(event: WheelEvent) {
 }
 
 function onKeyDown(event: KeyboardEvent) {
+  if (event.key === 'Escape') brushMenu.value = null;
   if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
   const mod = event.ctrlKey || event.metaKey;
   if (mod && event.key.toLowerCase() === 'z') {
@@ -582,7 +608,15 @@ watch(
   () => props.image,
   (image, previous) => {
     if (image === previous) return;
+    brushMenu.value = null;
     setupMask(image);
+  },
+);
+
+watch(
+  () => props.tool,
+  (tool) => {
+    if (tool !== 'brush' && tool !== 'erase') brushMenu.value = null;
   },
 );
 
@@ -632,8 +666,30 @@ defineExpose({
       @pointerup="onPointerUp"
       @pointercancel="onPointerUp"
       @pointerleave="onPointerLeave"
-      @contextmenu.prevent
+      @contextmenu="onContextMenu"
     />
+    <div
+      v-if="brushMenu"
+      class="absolute z-30 w-56 rounded-xl border border-border bg-card/95 p-3 shadow-2xl backdrop-blur-xl"
+      :style="{ left: `${brushMenu.x}px`, top: `${brushMenu.y}px` }"
+      role="dialog"
+      :aria-label="t('sideBrushSize')"
+      @pointerdown.stop
+      @contextmenu.prevent
+    >
+      <div class="flex items-center justify-between text-xs">
+        <span class="text-muted-foreground">{{ t('sideBrushSize') }}</span>
+        <span class="tabular text-foreground/85">{{ props.brushSize }} px</span>
+      </div>
+      <Slider
+        class="mt-1"
+        :model-value="props.brushSize"
+        :min="4"
+        :max="240"
+        :step="1"
+        @update:model-value="setBrushSize"
+      />
+    </div>
     <slot />
   </div>
 </template>

@@ -6,10 +6,8 @@ import {
   Eraser,
   Hand,
   Maximize2,
-  Redo2,
   SquareDashed,
   Trash,
-  Undo2,
 } from '@lucide/vue';
 import LanguageMenu from '@/components/ui/LanguageMenu.vue';
 import Tooltip from '@/components/ui/Tooltip.vue';
@@ -18,16 +16,12 @@ import type { ToolMode } from '@/lib/types';
 
 const props = defineProps<{
   tool: ToolMode;
-  canUndo: boolean;
-  canRedo: boolean;
   hasMask: boolean;
   disabled?: boolean;
 }>();
 
 const emit = defineEmits<{
   'update:tool': [value: ToolMode];
-  undo: [];
-  redo: [];
   clear: [];
   fit: [];
 }>();
@@ -68,30 +62,6 @@ function onSelect(value: ToolMode) {
     </Tooltip>
 
     <span class="mx-1 h-6 w-px bg-border lg:h-px lg:w-6" aria-hidden="true"></span>
-
-    <Tooltip :content="t('undoTooltip')" side="left">
-      <button
-        type="button"
-        :aria-label="t('undo')"
-        :disabled="!props.canUndo || props.disabled"
-        :class="itemClass"
-        @click="emit('undo')"
-      >
-        <Undo2 class="size-[18px]" />
-      </button>
-    </Tooltip>
-
-    <Tooltip :content="t('redoTooltip')" side="left">
-      <button
-        type="button"
-        :aria-label="t('redo')"
-        :disabled="!props.canRedo || props.disabled"
-        :class="itemClass"
-        @click="emit('redo')"
-      >
-        <Redo2 class="size-[18px]" />
-      </button>
-    </Tooltip>
 
     <Tooltip :content="t('clearMask')" side="left">
       <button

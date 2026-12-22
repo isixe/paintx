@@ -4,9 +4,6 @@ import { computed } from 'vue';
 import {
   CircleExclamationPoint,
   Download,
-  LoaderCircle,
-  Sparkles,
-  Trash,
 } from '@lucide/vue';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
@@ -32,11 +29,9 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  process: [];
   exportResult: [];
   selectModel: [id: string];
   retryModel: [];
-  clearMask: [];
 }>();
 
 const brushSize = defineModel<number>('brushSize', { required: true });
@@ -69,23 +64,6 @@ const badge = computed(() => {
   }
 });
 
-const processDisabled = computed(
-  () =>
-    !props.hasSource ||
-    props.processing ||
-    props.viewingOriginal ||
-    props.modelState !== 'ready',
-);
-
-const processLabel = computed(() => {
-  if (props.processing) {
-    return props.stage === 'inference' ? t('processInpainting') : t('processPreparing');
-  }
-  if (props.viewingOriginal) return t('processViewingOriginal');
-  if (props.modelState === 'loading') return t('processModelLoading');
-  return t('processStart');
-});
-
 const hint = computed(() => {
   if (!props.hasSource) return t('hintNoSource');
   if (props.viewingOriginal) return t('hintOriginal');
@@ -105,27 +83,6 @@ function onFormatChange(value: string) {
 
 <template>
   <div class="flex h-full flex-col bg-card/30">
-    <div class="flex shrink-0 items-center gap-2 border-b border-border/70 bg-card/40 p-3">
-      <Button
-        class="min-w-0 flex-1"
-        :disabled="processDisabled"
-        @click="emit('process')"
-      >
-        <LoaderCircle v-if="props.processing" class="size-4 animate-spin" />
-        <Sparkles v-else class="size-4" />
-        <span class="truncate">{{ processLabel }}</span>
-      </Button>
-      <Button
-        variant="outline"
-        class="shrink-0"
-        :disabled="!props.hasMask || props.processing"
-        @click="emit('clearMask')"
-      >
-        <Trash class="size-3.5" />
-        {{ t('clearMask') }}
-      </Button>
-    </div>
-
     <div class="flex-1 space-y-6 overflow-y-auto p-4">
       <section class="space-y-3">
         <div class="flex items-center justify-between">
