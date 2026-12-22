@@ -173,9 +173,9 @@ function onFormatChange(value: string) {
 
       <section class="space-y-4">
         <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-sm">
+          <div class="flex items-center justify-between text-xs">
             <span class="text-muted-foreground">{{ t('sideFeather') }}</span>
-            <span class="tabular text-xs text-foreground/80">
+            <span class="tabular text-foreground/80">
               {{ feather === 0 ? t('auto') : `${feather} px` }}
             </span>
           </div>
