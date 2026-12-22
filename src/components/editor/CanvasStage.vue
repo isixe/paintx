@@ -59,7 +59,8 @@ let restoreToken = 0;
 let resizeObserver: ResizeObserver | null = null;
 
 const wrapperClass = computed(() => [
-  'checkerboard relative h-full w-full touch-none overflow-hidden select-none cursor-none',
+  'checkerboard relative h-full w-full touch-none overflow-hidden select-none',
+  props.tool === 'rect' ? 'cursor-crosshair' : 'cursor-none',
 ]);
 
 function clamp(value: number, min: number, max: number) {

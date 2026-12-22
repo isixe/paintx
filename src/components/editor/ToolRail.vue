@@ -9,7 +9,6 @@ import {
   SquareDashed,
   Trash,
 } from '@lucide/vue';
-import LanguageMenu from '@/components/ui/LanguageMenu.vue';
 import Tooltip from '@/components/ui/Tooltip.vue';
 import { cn } from '@/lib/cn';
 import type { ToolMode } from '@/lib/types';
@@ -88,9 +87,5 @@ function onSelect(value: ToolMode) {
         <Maximize2 class="size-[18px]" />
       </button>
     </Tooltip>
-
-    <span class="mx-1 h-6 w-px bg-border lg:h-px lg:w-6" aria-hidden="true"></span>
-
-    <LanguageMenu side="right" align="center" :trigger-class="itemClass" />
   </div>
 </template>
