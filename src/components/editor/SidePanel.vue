@@ -116,7 +116,7 @@ function onFormatChange(value: string) {
 
     <div class="flex-1 space-y-6 overflow-y-auto p-4">
       <section class="space-y-3">
-        <div class="space-y-1.5">
+        <div class="space-y-[5px]">
           <span class="text-xs text-muted-foreground">{{ t('sideModel') }}</span>
           <Select
             :model-value="selectedModel"
@@ -185,7 +185,7 @@ function onFormatChange(value: string) {
 
       <section class="space-y-3">
         <div class="space-y-3">
-          <div class="space-y-1.5">
+          <div class="space-y-[5px]">
             <span class="text-xs text-muted-foreground">{{ t('sideFormat') }}</span>
             <Select
               :model-value="outputFormat"
@@ -193,7 +193,7 @@ function onFormatChange(value: string) {
               @update:model-value="onFormatChange"
             />
           </div>
-          <div v-if="outputFormat !== 'image/png'" class="space-y-1">
+          <div v-if="outputFormat !== 'image/png'" class="space-y-[5px]">
             <span class="text-xs text-muted-foreground">{{ t('sideQuality', { quality }) }}</span>
             <Slider v-model="quality" :min="40" :max="100" :step="1" />
           </div>
