@@ -667,12 +667,12 @@ defineExpose({
       class="absolute z-30 w-56 cursor-default rounded-xl border border-border bg-card/95 p-3 shadow-2xl backdrop-blur-xl"
       :style="{ left: `${brushMenu.x}px`, top: `${brushMenu.y}px` }"
       role="dialog"
-      :aria-label="t('sideBrushSize')"
+      :aria-label="t('brushSize')"
       @pointerdown.stop
       @contextmenu.prevent
     >
       <div class="flex items-center justify-between text-xs">
-        <span class="text-muted-foreground">{{ t('sideBrushSize') }}</span>
+        <span class="text-muted-foreground">{{ t('brushSize') }}</span>
         <span class="tabular text-foreground/85">{{ props.brushSize }} px</span>
       </div>
       <Slider
