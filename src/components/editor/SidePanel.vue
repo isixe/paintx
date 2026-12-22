@@ -49,9 +49,12 @@ const formatOptions = computed(() => [
 ]);
 
 const currentModel = computed(() => getModelById(props.selectedModel));
-const modelOptions = MODELS.map((model) => ({ value: model.id, label: model.label }));
-const modelDescription = computed(() =>
-  currentModel.value.id === 'lama-512-fp16' ? t('modelDescFp16') : t('modelDescInt8'),
+const modelOptions = computed(() =>
+  MODELS.map((model) => ({
+    value: model.id,
+    label: model.label,
+    description: `${model.id === 'lama-512-fp16' ? t('modelDescFp16') : t('modelDescInt8')} · ${formatBytes(model.expectedBytes)}`,
+  })),
 );
 
 const processDisabled = computed(
@@ -121,9 +124,6 @@ function onFormatChange(value: string) {
             :disabled="props.processing"
             @update:model-value="emit('selectModel', $event)"
           />
-          <p class="text-[11px] leading-relaxed text-muted-foreground">
-            {{ modelDescription }} · {{ formatBytes(currentModel.expectedBytes) }}
-          </p>
         </div>
 
         <div v-if="props.modelState === 'loading'" class="space-y-1.5">

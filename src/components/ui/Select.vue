@@ -18,6 +18,7 @@ import { cn } from '@/lib/cn';
 export interface SelectOption {
   value: string;
   label: string;
+  description?: string;
 }
 
 const props = defineProps<{
@@ -63,7 +64,15 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
             :value="option.value"
             class="relative flex w-full cursor-pointer select-none items-center rounded-md py-1.5 pr-8 pl-2.5 text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
           >
-            <SelectItemText>{{ option.label }}</SelectItemText>
+            <div class="flex min-w-0 flex-col">
+              <SelectItemText>{{ option.label }}</SelectItemText>
+              <span
+                v-if="option.description"
+                class="text-xs leading-snug text-muted-foreground"
+              >
+                {{ option.description }}
+              </span>
+            </div>
             <SelectItemIndicator class="absolute right-2 inline-flex items-center">
               <Check class="size-3.5" />
             </SelectItemIndicator>
