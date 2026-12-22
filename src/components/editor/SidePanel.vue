@@ -1,13 +1,7 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
 import { computed, onMounted, ref, watch } from 'vue';
-import {
-  CircleExclamationPoint,
-  Download,
-  LoaderCircle,
-  Sparkles,
-  Trash,
-} from '@lucide/vue';
+import { CircleExclamationPoint, Download, LoaderCircle, Sparkles, Trash } from '@lucide/vue';
 import Button from '@/components/ui/Button.vue';
 import Select from '@/components/ui/Select.vue';
 import Slider from '@/components/ui/Slider.vue';
@@ -81,11 +75,7 @@ const modelOptions = computed(() =>
 );
 
 const processDisabled = computed(
-  () =>
-    !props.hasSource ||
-    props.processing ||
-    props.viewingOriginal ||
-    props.modelState !== 'ready',
+  () => !props.hasSource || props.processing || props.viewingOriginal || props.modelState !== 'ready',
 );
 
 const processLabel = computed(() => {
@@ -117,11 +107,7 @@ function onFormatChange(value: string) {
 <template>
   <div class="flex h-full flex-col bg-white">
     <div class="flex shrink-0 flex-col gap-2 border-b border-border/70 bg-white p-3">
-      <Button
-        class="w-full text-[14px]"
-        :disabled="processDisabled"
-        @click="emit('process')"
-      >
+      <Button class="w-full text-[14px]" :disabled="processDisabled" @click="emit('process')">
         <LoaderCircle v-if="props.processing" class="size-4 animate-spin" />
         <Sparkles v-else class="size-4" />
         <span class="truncate">{{ processLabel }}</span>
@@ -169,7 +155,9 @@ function onFormatChange(value: string) {
           <div class="flex items-start gap-2">
             <CircleExclamationPoint class="mt-0.5 size-4 shrink-0" />
             <div class="space-y-1.5">
-              <p class="break-words leading-relaxed">{{ props.modelError || t('errModelLoad') }}</p>
+              <p class="break-words leading-relaxed">
+                {{ props.modelError || t('errModelLoad') }}
+              </p>
               <button
                 type="button"
                 class="underline underline-offset-2 transition hover:opacity-80"
@@ -181,16 +169,16 @@ function onFormatChange(value: string) {
           </div>
         </div>
 
-        <p v-if="hint" class="text-[12px] leading-relaxed text-muted-foreground">{{ hint }}</p>
+        <p v-if="hint" class="text-[12px] leading-relaxed text-muted-foreground">
+          {{ hint }}
+        </p>
 
         <div
           v-if="props.lastInferenceMs"
           class="flex items-center justify-between rounded-md bg-muted/50 px-2.5 py-1.5 text-[12px] text-muted-foreground"
         >
           <span>{{ t('sideLastInference') }}</span>
-          <span class="tabular text-foreground/85">
-            {{ (props.lastInferenceMs / 1000).toFixed(1) }} s
-          </span>
+          <span class="tabular text-foreground/85"> {{ (props.lastInferenceMs / 1000).toFixed(1) }} s </span>
         </div>
       </section>
 
@@ -217,7 +205,9 @@ function onFormatChange(value: string) {
             />
           </div>
           <div v-if="outputFormat !== 'image/png'">
-            <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideQuality', { quality }) }}</span>
+            <span class="mb-[5px] block text-[12px] text-muted-foreground">{{
+              t('sideQuality', { quality })
+            }}</span>
             <Slider v-model="quality" :min="40" :max="100" :step="1" />
           </div>
         </div>

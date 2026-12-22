@@ -115,8 +115,6 @@ const zh = {
   sideFormat: '格式',
   sideQuality: '质量 · {quality}%',
   sideExportResult: '导出结果',
-  modelDescInt8: '速度快，推荐日常使用',
-  modelDescFp16: '精度更高，下载体积更大',
 
   sectionModel: '模型与推理',
   sectionModelDescription: '来源、文件与运行状态',
@@ -150,6 +148,8 @@ const zh = {
   settingsSidebarDescription: '管理模型、缓存与界面偏好',
   settingsNav: '设置导航',
   setDefaultModel: '将 {label} 设为默认模型',
+  modelDescInt8: '速度快，推荐日常使用',
+  modelDescFp16: '精度更高，下载体积更大',
   modelDownload: '下载 {label}',
   modelDelete: '删除 {label}',
   downloadProgressAria: '{label} 下载进度',
@@ -191,7 +191,7 @@ const zh = {
   errModelHttp: '模型下载失败 (HTTP {status} {statusText})：{url}',
   errModelInvalidFile: '模型文件无效（仅 {bytes} 字节）：{url}',
   sourceBrowserCache: '浏览器缓存',
-  sourceLocalModel: '本地模型',
+  sourceMirror: '镜像源',
   errModelDownload: '模型下载失败',
   errWorkerStart: '推理线程启动失败',
   errInferenceNotReady: '推理模型尚未就绪',
@@ -297,8 +297,7 @@ const en: Record<MessageKey, string> = {
   zoomIn: 'Zoom in',
   processingInference: 'Inpainting locally…',
   processingPrepare: 'Preparing model input…',
-  processingInferenceDesc:
-    'Inference runs in a browser Worker. Keep this tab in the foreground.',
+  processingInferenceDesc: 'Inference runs in a browser Worker. Keep this tab in the foreground.',
   processingPrepareDesc: 'Cropping and scaling the masked area to 512×512',
   footerNoImage: 'No image open',
   footerZoom: 'Zoom {percent}%',
@@ -315,8 +314,7 @@ const en: Record<MessageKey, string> = {
   processStart: 'Start inpainting',
   hintNoSource: 'Import an image first, then start painting.',
   hintOriginal: 'Viewing the original. Switch back to “Result” to keep painting and inpainting.',
-  hintLoading:
-    'First use downloads a model of about {size}. Later it opens instantly from browser cache.',
+  hintLoading: 'First use downloads a model of about {size}. Later it opens instantly from browser cache.',
   hintError: 'Model failed to load. Retry or change the source in the settings page.',
   hintProcessing: 'Running local inference; you can follow progress on the canvas overlay.',
   hintReady: 'Mask is ready. Click the button above to inpaint in your browser.',
@@ -328,25 +326,20 @@ const en: Record<MessageKey, string> = {
   sideFormat: 'Format',
   sideQuality: 'Quality · {quality}%',
   sideExportResult: 'Export result',
-  modelDescInt8: 'Fast, recommended for everyday use',
-  modelDescFp16: 'Higher accuracy, larger download',
 
   sectionModel: 'Models & inference',
   sectionModelDescription: 'Sources, files and runtime status',
-  sectionModelIntro:
-    'Manage LaMa ONNX model sources and WASM runtime status in your browser.',
+  sectionModelIntro: 'Manage LaMa ONNX model sources and WASM runtime status in your browser.',
   sectionCache: 'Cache',
   sectionCacheDescription: 'Local model cache usage',
-  sectionCacheIntro:
-    "Models are stored in this browser's Cache Storage to skip repeat downloads.",
+  sectionCacheIntro: "Models are stored in this browser's Cache Storage to skip repeat downloads.",
   sectionAppearance: 'Appearance',
   sectionAppearanceDescription: 'Light and dark themes',
   sectionAppearanceIntro:
     'Choose the interface theme. Light is the default; dark keeps the original dark styling.',
   sectionAbout: 'About',
   sectionAboutDescription: 'Privacy & inference notes',
-  sectionAboutIntro:
-    'PaintX is a browser-local tool for watermark removal and mask inpainting.',
+  sectionAboutIntro: 'PaintX is a browser-local tool for watermark removal and mask inpainting.',
   warnReadCacheInfo: 'Could not read model cache info',
   toastDefaultModelSet: 'Set {label} as the default model',
   toastAlreadyCached: '{label} is already cached, no need to download again',
@@ -367,6 +360,8 @@ const en: Record<MessageKey, string> = {
   settingsSidebarDescription: 'Manage models, cache, and interface preferences',
   settingsNav: 'Settings navigation',
   setDefaultModel: 'Set {label} as default model',
+  modelDescInt8: 'Fast, recommended for everyday use',
+  modelDescFp16: 'Higher accuracy, larger download',
   modelDownload: 'Download {label}',
   modelDelete: 'Delete {label}',
   downloadProgressAria: '{label} download progress',
@@ -379,15 +374,12 @@ const en: Record<MessageKey, string> = {
   reloadFromSource: 'Reload from current source',
   cacheSummary:
     '{count} models cached, {size} total. Clearing does not immediately unload the model from the editor; it will be fetched again on the next open or reload.',
-  cacheEmpty:
-    'There is no browser cache to clear. Use the model download list above to cache models.',
+  cacheEmpty: 'There is no browser cache to clear. Use the model download list above to cache models.',
   spaceHeading: 'When does it use space',
   spaceItem1:
     'Each downloaded model is stored separately in browser cache and can be deleted per model above.',
-  spaceItem2:
-    'Locally uploaded .onnx files are also cached for reuse when returning to the editor.',
-  spaceItem3:
-    'If browser storage is full, caching is silently skipped and inference still works.',
+  spaceItem2: 'Locally uploaded .onnx files are also cached for reuse when returning to the editor.',
+  spaceItem3: 'If browser storage is full, caching is silently skipped and inference still works.',
   lightMode: 'Light mode',
   lightModeDescription:
     'Default appearance. Bright background with emerald accent, suited to daytime and well-lit environments.',
@@ -413,7 +405,7 @@ const en: Record<MessageKey, string> = {
   errModelHttp: 'Model download failed (HTTP {status} {statusText}): {url}',
   errModelInvalidFile: 'Invalid model file ({bytes} bytes): {url}',
   sourceBrowserCache: 'Browser cache',
-  sourceLocalModel: 'Local model',
+  sourceMirror: 'Mirror source',
   errModelDownload: 'Model download failed',
   errWorkerStart: 'Inference worker failed to start',
   errInferenceNotReady: 'Inference model is not ready',

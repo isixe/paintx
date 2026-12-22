@@ -58,15 +58,7 @@ export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutc
   patchCtx.putImageData(new ImageData(data, size, size), 0, 0);
 
   const feather = options.featherPx ?? Math.max(2, Math.round((roi.w / size) * 3));
-  const canvas = composeResult(
-    bitmap,
-    patch512,
-    maskCanvas,
-    roi,
-    bitmap.width,
-    bitmap.height,
-    feather,
-  );
+  const canvas = composeResult(bitmap, patch512, maskCanvas, roi, bitmap.width, bitmap.height, feather);
 
   return { canvas, roi, inferenceMs: ms, original: bitmap };
 }

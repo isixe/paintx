@@ -5,6 +5,8 @@
  *
  * Input : [1, 4, size, size] float32 — RGB (masked pixels zeroed) + binary mask
  * Output: [1, 3, size, size] float32 — RGB in [0, 1]
+ *
+ * Raw model data (links, names, sizes, descriptions) lives in `src/config/models.ts`.
  */
 export interface ModelSource {
   label: string;
@@ -14,66 +16,36 @@ export interface ModelSource {
 export interface ModelDescriptor {
   id: string;
   label: string;
-  file: string;
+  name: string;
   inputSize: number;
   expectedBytes: number;
   sources: ModelSource[];
+  /** Fallback download URLs tried after `sources`. */
+  mirrors: string[];
 }
 
-const LAMA_SOURCE_BASES: { label: string; base: string }[] = [
-  { label: 'Hugging Face', base: 'https://huggingface.co/g-ronimo/lama/resolve/main/' },
-  { label: 'HF Mirror', base: 'https://hf-mirror.com/g-ronimo/lama/resolve/main/' },
-];
+import { MODELS as MODEL_DATA } from '../config/models';
 
-function sourcesFor(file: string): ModelSource[] {
-  return LAMA_SOURCE_BASES.map((source) => ({ label: source.label, url: `${source.base}${file}` }));
-}
-
-export const MODELS: ModelDescriptor[] = [
-  {
-    id: 'lama-512-int8',
-    label: 'LaMa 512 · INT8',
-    file: 'lama_512_int8.onnx',
-    inputSize: 512,
-    expectedBytes: 62_074_990,
-    sources: sourcesFor('lama_512_int8.onnx'),
-  },
-  {
-    id: 'lama-512-fp16',
-    label: 'LaMa 512 · FP16',
-    file: 'lama_512_fp16.onnx',
-    inputSize: 512,
-    expectedBytes: 106_559_381,
-    sources: sourcesFor('lama_512_fp16.onnx'),
-  },
-];
+export const MODELS: ModelDescriptor[] = MODEL_DATA;
 
 export const DEFAULT_MODEL_ID = MODELS[0].id;
 export const MODEL_ID_STORAGE_KEY = 'paintx.model';
 export const DEFAULT_MODEL_ID_STORAGE_KEY = 'paintx.default-model';
 
-export const MODEL_EXPECTED_BYTES = MODELS[0].expectedBytes;
-export const MODEL_FILE = MODELS[0].file;
-export const MODEL_SOURCES = MODELS[0].sources;
-
 export function getModelById(id: string | null | undefined): ModelDescriptor {
   return MODELS.find((model) => model.id === id) ?? MODELS[0];
 }
 
-export function localModelUrl(model: ModelDescriptor): string {
-  return `${import.meta.env.BASE_URL}models/${model.file}`;
-}
-
 export function modelCacheKey(model: ModelDescriptor): string {
-  return `${import.meta.env.BASE_URL}__paintx_cache__/${model.file}`;
+  return `${import.meta.env.BASE_URL}__paintx_cache__/${model.name}`;
 }
 
-export const MODEL_INPUT_SIZE = 512;
-
-export const ORT_ASSET_BASE = `${import.meta.env.BASE_URL}ort/`;
+export const MODEL_INPUT_SIZE = MODELS[0].inputSize;
 
 /** Legacy Cache API bucket, kept only to migrate old entries into IndexedDB. */
 export const MODEL_CACHE_NAME = 'paintx-model-v1';
+
+export const ORT_ASSET_BASE = `${import.meta.env.BASE_URL}ort/`;
 
 export const MIN_BRUSH = 4;
 export const MAX_BRUSH = 240;

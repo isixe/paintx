@@ -4,7 +4,6 @@ import {
   DEFAULT_MODEL_ID_STORAGE_KEY,
   MODELS,
   DEFAULT_MODEL_ID,
-  localModelUrl,
   modelCacheKey,
   type ModelDescriptor,
 } from './config';
@@ -205,17 +204,6 @@ export async function clearCachedModel(model: ModelDescriptor): Promise<void> {
   }
 }
 
-async function probeLocalModel(model: ModelDescriptor): Promise<boolean> {
-  try {
-    const response = await fetch(localModelUrl(model), { method: 'HEAD' });
-    if (!response.ok) return false;
-    const length = Number(response.headers.get('content-length') || 0);
-    return length > 1_000_000;
-  } catch {
-    return false;
-  }
-}
-
 async function fetchWithProgress(
   url: string,
   onProgress?: ProgressFn,
@@ -282,14 +270,9 @@ export async function loadModelBuffer(options: {
     return { buffer: cached, source: t('sourceBrowserCache'), cached: true };
   }
 
-  if (await probeLocalModel(model)) {
-    const buffer = await fetchWithProgress(localModelUrl(model), onProgress, signal);
-    const cached = await cacheModel(buffer, model);
-    return { buffer, source: t('sourceLocalModel'), cached };
-  }
-
   let lastError: unknown = new Error(t('errModelDownload'));
-  for (const source of model.sources) {
+  const attempts = [...model.sources, ...model.mirrors.map((url) => ({ label: t('sourceMirror'), url }))];
+  for (const source of attempts) {
     try {
       const buffer = await fetchWithProgress(source.url, onProgress, signal);
       const cached = await cacheModel(buffer, model);

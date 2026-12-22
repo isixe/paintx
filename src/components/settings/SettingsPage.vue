@@ -22,12 +22,9 @@ import {
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
+import LanguageMenu from '@/components/ui/LanguageMenu.vue';
 import { buttonVariants } from '@/components/ui/button-variants';
-import {
-  MODELS,
-  getModelById,
-  type ModelDescriptor,
-} from '@/lib/config';
+import { MODELS, getModelById, type ModelDescriptor } from '@/lib/config';
 import { cn } from '@/lib/cn';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
 import { formatBytes } from '@/lib/image';
@@ -121,16 +118,12 @@ const selectedModel = computed(() => getModelById(selectedModelId.value));
 const selectedTask = computed(() => modelTasks[selectedModel.value.id]);
 const defaultModelId = ref(readDefaultModelId());
 
-const cachedModels = computed(() =>
-  MODELS.filter((model) => modelTasks[model.id].cached),
-);
+const cachedModels = computed(() => MODELS.filter((model) => modelTasks[model.id].cached));
 const totalCachedBytes = computed(() =>
   cachedModels.value.reduce((sum, model) => sum + modelTasks[model.id].bytes, 0),
 );
 const cacheBytes = computed(() => formatBytes(totalCachedBytes.value));
-const anyDownloading = computed(() =>
-  MODELS.some((model) => modelTasks[model.id].status === 'downloading'),
-);
+const anyDownloading = computed(() => MODELS.some((model) => modelTasks[model.id].status === 'downloading'));
 
 const toast = ref<{ message: string; kind: 'info' | 'success' | 'error' } | null>(null);
 const errorLog = ref<string | null>(null);
@@ -319,10 +312,7 @@ async function handleClearCache() {
   results.forEach((result, index) => {
     if (result.status === 'rejected') {
       failed += 1;
-      errorLog.value = formatErrorLog(
-        result.reason,
-        t('errClearCacheFor', { label: targets[index].label }),
-      );
+      errorLog.value = formatErrorLog(result.reason, t('errClearCacheFor', { label: targets[index].label }));
       return;
     }
     const model = targets[index];
@@ -379,7 +369,6 @@ onBeforeUnmount(() => {
           <div class="min-w-0 leading-tight">
             <div class="flex items-center gap-1.5">
               <span class="truncate text-sm font-semibold tracking-tight">PaintX</span>
-              <Badge variant="outline" class="hidden sm:inline-flex">Web</Badge>
             </div>
             <p class="hidden truncate text-[13px] text-muted-foreground sm:block">
               {{ t('appSubtitle') }}
@@ -400,6 +389,8 @@ onBeforeUnmount(() => {
           <Moon v-else class="size-4" />
         </button>
 
+        <LanguageMenu />
+
         <a
           href="/"
           :class="cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5 text-[12px]')"
@@ -419,13 +410,18 @@ onBeforeUnmount(() => {
         >
           <div class="flex min-w-0 flex-col gap-3 p-3 sm:p-4 lg:flex-1 lg:gap-5 lg:p-5">
             <div class="hidden min-w-0 lg:block">
-              <p class="text-sm font-semibold tracking-tight">{{ t('settingsTitle') }}</p>
+              <p class="text-sm font-semibold tracking-tight">
+                {{ t('settingsTitle') }}
+              </p>
               <p class="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
                 {{ t('settingsSidebarDescription') }}
               </p>
             </div>
 
-            <nav class="flex gap-1 overflow-x-auto pb-0.5 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0" :aria-label="t('settingsNav')">
+            <nav
+              class="flex gap-1 overflow-x-auto pb-0.5 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0"
+              :aria-label="t('settingsNav')"
+            >
               <button
                 v-for="section in sections"
                 :key="section.id"
@@ -444,7 +440,11 @@ onBeforeUnmount(() => {
                 <component
                   :is="section.icon"
                   class="size-4 shrink-0"
-                  :class="activeSection === section.id ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'"
+                  :class="
+                    activeSection === section.id
+                      ? 'text-primary'
+                      : 'text-muted-foreground group-hover:text-foreground'
+                  "
                 />
                 <span class="text-[14px] font-medium whitespace-nowrap lg:hidden">{{ section.label }}</span>
                 <span class="hidden min-w-0 flex-col lg:flex">
@@ -515,9 +515,7 @@ onBeforeUnmount(() => {
                     <p v-else class="mt-2 text-[13px] text-muted-foreground">
                       {{
                         formatBytes(
-                          modelTasks[model.id].cached
-                            ? modelTasks[model.id].bytes
-                            : model.expectedBytes,
+                          modelTasks[model.id].cached ? modelTasks[model.id].bytes : model.expectedBytes,
                         )
                       }}
                     </p>
@@ -555,8 +553,7 @@ onBeforeUnmount(() => {
                       type="button"
                       class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
                       :disabled="
-                        !modelTasks[model.id].cached ||
-                        modelTasks[model.id].status === 'downloading'
+                        !modelTasks[model.id].cached || modelTasks[model.id].status === 'downloading'
                       "
                       :title="t('modelDelete', { label: model.label })"
                       :aria-label="t('modelDelete', { label: model.label })"
@@ -577,10 +574,7 @@ onBeforeUnmount(() => {
                       :title="t('setDefaultModel', { label: model.label })"
                       @click.stop="handleSetDefaultModel(model)"
                     >
-                      <Pin
-                        class="size-3.5"
-                        :fill="model.id === defaultModelId ? 'currentColor' : 'none'"
-                      />
+                      <Pin class="size-3.5" :fill="model.id === defaultModelId ? 'currentColor' : 'none'" />
                     </button>
                   </div>
                 </li>
@@ -598,7 +592,9 @@ onBeforeUnmount(() => {
                     </span>
                     <div class="min-w-0 space-y-1">
                       <div class="flex flex-wrap items-center gap-2">
-                        <h2 class="text-sm font-semibold">{{ t('cacheHeading') }}</h2>
+                        <h2 class="text-sm font-semibold">
+                          {{ t('cacheHeading') }}
+                        </h2>
                         <Badge :variant="cachedModels.length ? 'success' : 'outline'">
                           {{
                             cachedModels.length
@@ -612,7 +608,9 @@ onBeforeUnmount(() => {
                       </p>
                     </div>
                   </div>
-                  <span class="shrink-0 rounded-full border border-border px-2 py-0.5 text-[13px] tabular text-muted-foreground">
+                  <span
+                    class="shrink-0 rounded-full border border-border px-2 py-0.5 text-[13px] tabular text-muted-foreground"
+                  >
                     {{ cachedModels.length ? cacheBytes : '0 B' }}
                   </span>
                 </div>
@@ -640,7 +638,9 @@ onBeforeUnmount(() => {
                   </Button>
                 </div>
 
-                <p class="mt-3 rounded-lg bg-muted/40 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
+                <p
+                  class="mt-3 rounded-lg bg-muted/40 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground"
+                >
                   {{
                     cachedModels.length
                       ? t('cacheSummary', { count: cachedModels.length, size: cacheBytes })
@@ -650,7 +650,9 @@ onBeforeUnmount(() => {
               </section>
 
               <section class="rounded-2xl border border-border/80 bg-card/40 p-4 sm:p-5">
-                <h2 class="text-sm font-semibold">{{ t('spaceHeading') }}</h2>
+                <h2 class="text-sm font-semibold">
+                  {{ t('spaceHeading') }}
+                </h2>
                 <ul class="mt-3 space-y-2.5">
                   <li class="flex items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
                     <Check class="mt-0.5 size-3.5 shrink-0 text-primary" />
@@ -751,15 +753,21 @@ onBeforeUnmount(() => {
                     <Palette class="size-4" />
                   </span>
                   <div class="space-y-1">
-                    <h2 class="text-sm font-semibold">{{ t('themePreference') }}</h2>
+                    <h2 class="text-sm font-semibold">
+                      {{ t('themePreference') }}
+                    </h2>
                     <p class="text-xs leading-relaxed text-muted-foreground">
                       {{ t('themePreferenceDescription') }}
                     </p>
                   </div>
                 </div>
-                <div class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/50 px-3.5 py-3">
+                <div
+                  class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/50 px-3.5 py-3"
+                >
                   <div>
-                    <p class="text-xs font-medium">{{ t('currentTheme') }}</p>
+                    <p class="text-xs font-medium">
+                      {{ t('currentTheme') }}
+                    </p>
                     <p class="mt-0.5 text-[13px] text-muted-foreground">
                       {{ theme === 'dark' ? t('darkMode') : t('lightMode') }}
                     </p>
@@ -773,7 +781,7 @@ onBeforeUnmount(() => {
               </section>
             </div>
 
-            <div v-else class="space-y-6"></div>
+            <div v-else class="space-y-6" />
           </div>
         </main>
       </div>
@@ -794,10 +802,7 @@ onBeforeUnmount(() => {
           v-if="toast"
           class="flex items-center gap-2 rounded-full border border-border bg-card/95 px-4 py-2 text-xs shadow-2xl backdrop-blur-xl"
         >
-          <CircleExclamationPoint
-            v-if="toast.kind === 'error'"
-            class="size-3.5 shrink-0 text-destructive"
-          />
+          <CircleExclamationPoint v-if="toast.kind === 'error'" class="size-3.5 shrink-0 text-destructive" />
           <Check v-else-if="toast.kind === 'success'" class="size-3.5 shrink-0 text-success" />
           <Info v-else class="size-3.5 shrink-0 text-primary" />
           <span class="max-w-[min(80vw,28rem)] truncate">{{ toast.message }}</span>
