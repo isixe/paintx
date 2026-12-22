@@ -11,3 +11,4 @@ public/ort/*
 .env.*
 !.env.example
 .history
+release/

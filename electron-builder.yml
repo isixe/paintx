@@ -1,0 +1,15 @@
+appId: com.paintx.app
+productName: PaintX
+directories:
+  output: release
+files:
+  - dist/**
+  - electron/**
+  - package.json
+win:
+  target:
+    - target: portable
+      arch:
+        - x64
+portable:
+  artifactName: PaintX-${version}-portable.exe

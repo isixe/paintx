@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Browser-based image watermark removal and mask inpainting powered by LaMa ONNX and onnxruntime-web",
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "astro dev",
     "build": "node scripts/copy-ort.mjs && astro build",
@@ -14,7 +15,9 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "ort:copy": "node scripts/copy-ort.mjs"
+    "ort:copy": "node scripts/copy-ort.mjs",
+    "electron:start": "npm run build && electron .",
+    "electron:build": "npm run build && electron-builder --win portable"
   },
   "dependencies": {
     "@astrojs/vue": "^7.1.7",
@@ -45,6 +48,8 @@
     "@tailwindcss/vite": "^4.3.5",
     "@vitejs/devtools": "^0.9.2",
     "@vue/eslint-config-typescript": "^14.9.0",
+    "electron": "^39.8.10",
+    "electron-builder": "^26.18.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-vue": "^10.14.0",
