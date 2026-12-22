@@ -31,9 +31,11 @@ import CanvasStage from '@/components/editor/CanvasStage.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
+import LanguageMenu from '@/components/ui/LanguageMenu.vue';
 import { cn } from '@/lib/cn';
 import { ACCEPTED_IMAGE_TYPES, DEFAULT_MODEL_ID, MODELS, getModelById } from '@/lib/config';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
+import { initLocale, t } from '@/lib/i18n';
 import { canvasToBlob, downloadBlob, extensionFor, formatBytes, loadImageFile } from '@/lib/image';
 import { Inpainter, detectThreads } from '@/lib/inpainter';
 import {
@@ -80,7 +82,7 @@ const modelStatus = reactive<ModelStatus>({
 const modelProgress = reactive({
   loaded: 0,
   total: MODELS[0].expectedBytes,
-  label: '准备模型…',
+  label: t('progressPrepare'),
 });
 const selectedModelId = ref(DEFAULT_MODEL_ID);
 const selectedModel = computed(() => getModelById(selectedModelId.value));
@@ -126,8 +128,11 @@ function showToast(message: string, kind: 'info' | 'success' | 'error' = 'info')
 
 function progressLabelFor(loaded: number, total: number): string {
   const safeTotal = total || selectedModel.value.expectedBytes;
-  if (loaded >= safeTotal) return '正在写入缓存并启动 WASM…';
-  return `正在下载模型 ${formatBytes(loaded)} / ${formatBytes(safeTotal)}`;
+  if (loaded >= safeTotal) return t('progressCaching');
+  return t('progressDownloading', {
+    loaded: formatBytes(loaded),
+    total: formatBytes(safeTotal),
+  });
 }
 
 async function runModelLoad(loader: ModelLoader): Promise<void> {
@@ -147,7 +152,7 @@ async function runModelLoad(loader: ModelLoader): Promise<void> {
   modelStatus.cached = false;
   modelProgress.loaded = 0;
   modelProgress.total = selectedModel.value.expectedBytes;
-  modelProgress.label = '准备模型…';
+  modelProgress.label = t('progressPrepare');
   modelProgressRatio.value = 0;
 
   try {
@@ -166,7 +171,7 @@ async function runModelLoad(loader: ModelLoader): Promise<void> {
     modelStatus.cached = result.cached;
     modelProgress.loaded = modelProgress.total;
     modelProgressRatio.value = 1;
-    modelProgress.label = '正在初始化 WASM 运行时…';
+    modelProgress.label = t('progressInitWasm');
 
     await inpainter.init(result.buffer);
     if (token !== modelToken) return;
@@ -178,7 +183,7 @@ async function runModelLoad(loader: ModelLoader): Promise<void> {
     if (token !== modelToken) return;
     modelStatus.state = 'error';
     modelStatus.error = errorMessage(error);
-    errorLog.value = formatErrorLog(error, '模型加载失败');
+    errorLog.value = formatErrorLog(error, t('errModelLoad'));
     throw error;
   } finally {
     if (token === modelToken) modelAbort = null;
@@ -204,20 +209,20 @@ function ensureModel(force = false): Promise<void> {
 
 async function handleReloadModel() {
   if (processing.value) {
-    showToast('正在修复中，请稍后再更换模型', 'error');
+    showToast(t('toastProcessingModelChange'), 'error');
     return;
   }
   try {
     await ensureModel(true);
-    showToast('模型已就绪', 'success');
+    showToast(t('toastModelReady'), 'success');
   } catch (error) {
-    showToast(`模型加载失败：${errorMessage(error)}`, 'error');
+    showToast(t('toastModelLoadFailed', { error: errorMessage(error) }), 'error');
   }
 }
 
 async function handleSelectModel(id: string) {
   if (processing.value) {
-    showToast('正在修复中，请稍后再切换模型', 'error');
+    showToast(t('toastProcessingModelSwitch'), 'error');
     return;
   }
   if (id === selectedModelId.value) return;
@@ -227,19 +232,19 @@ async function handleSelectModel(id: string) {
     await trackModelLoad((onProgress, signal) =>
       loadModelBuffer({ model: selectedModel.value, onProgress, signal }),
     );
-    showToast(`已切换到 ${selectedModel.value.label}`, 'success');
+    showToast(t('toastModelSwitched', { label: selectedModel.value.label }), 'success');
   } catch (error) {
-    showToast(`模型加载失败：${errorMessage(error)}`, 'error');
+    showToast(t('toastModelLoadFailed', { error: errorMessage(error) }), 'error');
   }
 }
 
 async function handleLoadModelFile(file: File) {
   if (processing.value) {
-    showToast('正在修复中，请稍后再更换模型', 'error');
+    showToast(t('toastProcessingModelChange'), 'error');
     return;
   }
   if (file.size < 1_000_000) {
-    showToast('这个文件看起来不是有效的 ONNX 模型', 'error');
+    showToast(t('toastInvalidOnnx'), 'error');
     return;
   }
   try {
@@ -247,26 +252,26 @@ async function handleLoadModelFile(file: File) {
     await trackModelLoad(async (onProgress) => {
       onProgress(buffer.byteLength, buffer.byteLength);
       const cached = await cacheModel(buffer, selectedModel.value);
-      return { buffer, source: `本地文件 · ${file.name}`, cached };
+      return { buffer, source: t('sourceLocalFile', { name: file.name }), cached };
     });
-    showToast('已加载本地模型', 'success');
+    showToast(t('toastLocalModelLoaded'), 'success');
   } catch (error) {
-    showToast(`模型加载失败：${errorMessage(error)}`, 'error');
+    showToast(t('toastModelLoadFailed', { error: errorMessage(error) }), 'error');
   }
 }
 
 async function handleClearCache() {
   if (processing.value) {
-    showToast('正在修复中，请稍后再更换模型', 'error');
+    showToast(t('toastProcessingModelChange'), 'error');
     return;
   }
   try {
     await clearCachedModel(selectedModel.value);
     modelStatus.cached = false;
-    showToast('已清除浏览器中的模型缓存', 'info');
+    showToast(t('toastModelCacheCleared'), 'info');
   } catch (error) {
-    errorLog.value = formatErrorLog(error, '清除模型缓存失败');
-    showToast(`清除缓存失败：${errorMessage(error)}`, 'error');
+    errorLog.value = formatErrorLog(error, t('errClearModelCache'));
+    showToast(t('toastClearCacheFailed', { error: errorMessage(error) }), 'error');
   }
 }
 
@@ -276,11 +281,11 @@ function openFilePicker() {
 
 async function handleFile(file: File) {
   if (!file.type.startsWith('image/')) {
-    showToast('请选择 PNG、JPEG、WebP 或 AVIF 图片', 'error');
+    showToast(t('toastInvalidImageType'), 'error');
     return;
   }
   if (processing.value) {
-    showToast('正在修复中，请稍候', 'error');
+    showToast(t('toastProcessingWait'), 'error');
     return;
   }
   loadingImage.value = true;
@@ -300,8 +305,8 @@ async function handleFile(file: File) {
     if (oldSource) oldSource.bitmap.close();
     void ensureModel().catch(() => undefined);
   } catch (error) {
-    errorLog.value = formatErrorLog(error, '打开图片失败');
-    showToast(`无法打开图片：${errorMessage(error)}`, 'error');
+    errorLog.value = formatErrorLog(error, t('errOpenImage'));
+    showToast(t('toastOpenImageFailed', { error: errorMessage(error) }), 'error');
   } finally {
     loadingImage.value = false;
   }
@@ -390,16 +395,16 @@ function setViewOriginal(value: boolean) {
 async function handleProcess() {
   if (!source.value || !displayImage.value || processing.value) return;
   if (viewingOriginal.value) {
-    showToast('正在查看原图，请先切回修复后画面', 'error');
+    showToast(t('toastViewingOriginal'), 'error');
     return;
   }
   if (modelStatus.state !== 'ready' || !inpainter.isReady) {
-    showToast('模型尚未就绪，请稍候或在设置中查看状态', 'error');
+    showToast(t('toastModelNotReady'), 'error');
     return;
   }
   const mask = canvasStage.value?.getMaskCanvas();
   if (!mask || !hasMask.value) {
-    showToast('请先在图片上涂抹需要修复的区域', 'error');
+    showToast(t('toastMaskRequired'), 'error');
     return;
   }
 
@@ -430,12 +435,12 @@ async function handleProcess() {
     await nextTick();
     hasMask.value = false;
     showToast(
-      `已替换原图，推理用时 ${(outcome.inferenceMs / 1000).toFixed(1)} 秒`,
+      t('toastProcessSuccess', { seconds: (outcome.inferenceMs / 1000).toFixed(1) }),
       'success',
     );
   } catch (error) {
-    errorLog.value = formatErrorLog(error, '画面修复失败');
-    showToast(`修复失败：${errorMessage(error)}`, 'error');
+    errorLog.value = formatErrorLog(error, t('errInpaintFailed'));
+    showToast(t('toastInpaintFailed', { error: errorMessage(error) }), 'error');
   } finally {
     processing.value = false;
     stage.value = null;
@@ -445,7 +450,7 @@ async function handleProcess() {
 async function exportResult(): Promise<boolean> {
   const bitmap = resultBitmap.value;
   if (!bitmap || !source.value) {
-    showToast('还没有可导出的修复结果', 'error');
+    showToast(t('toastNoResult'), 'error');
     return false;
   }
   try {
@@ -453,38 +458,39 @@ async function exportResult(): Promise<boolean> {
     canvas.width = bitmap.width;
     canvas.height = bitmap.height;
     const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('无法创建导出画布');
+    if (!ctx) throw new Error(t('errCreateExportCanvas'));
     ctx.drawImage(bitmap, 0, 0);
     const blob = await canvasToBlob(canvas, outputFormat.value as OutputFormat, quality.value / 100);
     downloadBlob(blob, `${source.value.name}-clean.${extensionFor(outputFormat.value as OutputFormat)}`);
-    showToast(`已导出修复结果 · ${formatBytes(blob.size)}`, 'success');
+    showToast(t('toastExported', { size: formatBytes(blob.size) }), 'success');
     return true;
   } catch (error) {
-    errorLog.value = formatErrorLog(error, '导出修复结果失败');
-    showToast(`导出失败：${errorMessage(error)}`, 'error');
+    errorLog.value = formatErrorLog(error, t('errExportFailed'));
+    showToast(t('toastExportFailed', { error: errorMessage(error) }), 'error');
     return false;
   }
 }
 
 const modelBadge = computed(() => {
   if (modelStatus.state === 'ready') {
-    return { text: '模型就绪', dot: 'bg-success', tone: 'text-foreground/85' };
+    return { text: t('modelBadgeReady'), dot: 'bg-success', tone: 'text-foreground/85' };
   }
   if (modelStatus.state === 'loading') {
     return {
-      text: `模型加载 ${Math.round(modelProgressRatio.value * 100)}%`,
+      text: t('modelBadgeLoading', { percent: Math.round(modelProgressRatio.value * 100) }),
       dot: 'animate-pulse bg-warning',
       tone: 'text-foreground/85',
     };
   }
   if (modelStatus.state === 'error') {
-    return { text: '模型加载失败', dot: 'bg-destructive', tone: 'text-destructive' };
+    return { text: t('modelBadgeError'), dot: 'bg-destructive', tone: 'text-destructive' };
   }
-  return { text: '模型未加载', dot: 'bg-muted-foreground/50', tone: 'text-muted-foreground' };
+  return { text: t('modelBadgeIdle'), dot: 'bg-muted-foreground/50', tone: 'text-muted-foreground' };
 });
 
 onMounted(() => {
   initTheme();
+  initLocale();
   selectedModelId.value = initialModelId();
   window.addEventListener('paste', onPaste);
   window.addEventListener('dragover', preventWindowDrop);
@@ -539,7 +545,7 @@ onBeforeUnmount(() => {
             <Badge variant="outline" class="hidden sm:inline-flex">Web</Badge>
           </div>
           <p class="hidden truncate text-[11px] text-muted-foreground sm:block">
-            浏览器本地水印擦除 · 蒙版修复
+            {{ t('appSubtitle') }}
           </p>
         </div>
       </div>
@@ -548,19 +554,21 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="inline-flex size-8 items-center justify-center rounded-full border border-border bg-card/60 text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-          :title="theme === 'dark' ? '切换到浅色模式' : '切换到黑夜模式'"
-          :aria-label="theme === 'dark' ? '切换到浅色模式' : '切换到黑夜模式'"
+          :title="theme === 'dark' ? t('themeToLight') : t('themeToDark')"
+          :aria-label="theme === 'dark' ? t('themeToLight') : t('themeToDark')"
           @click="toggleTheme"
         >
           <Sun v-if="theme === 'dark'" class="size-4" />
           <Moon v-else class="size-4" />
         </button>
 
+        <LanguageMenu />
+
         <a
           href="/settings"
           class="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-card/60 px-3 text-xs transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-          :title="`${modelBadge.text} · 打开设置`"
-          aria-label="打开设置"
+          :title="t('settingsLinkTitle', { status: modelBadge.text })"
+          :aria-label="t('openSettings')"
         >
           <span :class="cn('size-1.5 rounded-full', modelBadge.dot)" />
           <span :class="cn('hidden sm:inline', modelBadge.tone)">{{ modelBadge.text }}</span>
@@ -569,7 +577,7 @@ onBeforeUnmount(() => {
 
         <Button v-if="source" size="sm" @click="openFilePicker">
           <ImagePlus class="size-4" />
-          <span class="hidden sm:inline">更换图片</span>
+          <span class="hidden sm:inline">{{ t('changeImage') }}</span>
         </Button>
       </div>
     </header>
@@ -615,7 +623,7 @@ onBeforeUnmount(() => {
           v-if="source && resultBitmap"
           class="absolute bottom-3 left-3 z-10 flex items-center gap-0.5 rounded-lg border border-border/80 bg-card/90 p-1 shadow-xl backdrop-blur-xl"
           role="group"
-          aria-label="查看模式"
+          :aria-label="t('viewMode')"
         >
           <button
             type="button"
@@ -629,7 +637,7 @@ onBeforeUnmount(() => {
             @click="setViewOriginal(true)"
           >
             <Eye class="size-3.5" />
-            原图
+            {{ t('viewOriginal') }}
           </button>
           <button
             type="button"
@@ -643,7 +651,7 @@ onBeforeUnmount(() => {
             @click="setViewOriginal(false)"
           >
             <Sparkles class="size-3.5" />
-            修复后
+            {{ t('viewResult') }}
           </button>
         </div>
 
@@ -654,7 +662,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-            aria-label="缩小"
+            :aria-label="t('zoomOut')"
             @click="canvasStage?.zoomBy(0.8)"
           >
             <ZoomOut class="size-4" />
@@ -665,7 +673,7 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-            aria-label="放大"
+            :aria-label="t('zoomIn')"
             @click="canvasStage?.zoomBy(1.25)"
           >
             <ZoomIn class="size-4" />
@@ -685,13 +693,13 @@ onBeforeUnmount(() => {
             </span>
             <div class="space-y-1">
               <p class="text-sm font-medium">
-                {{ stage === 'inference' ? '正在本地修复画面…' : '正在准备模型输入…' }}
+                {{ stage === 'inference' ? t('processingInference') : t('processingPrepare') }}
               </p>
               <p class="text-xs text-muted-foreground">
                 {{
                   stage === 'inference'
-                    ? '推理在浏览器 Worker 中运行，请保持标签页在前台。'
-                    : '正在裁剪并缩放蒙版区域至 512×512'
+                    ? t('processingInferenceDesc')
+                    : t('processingPrepareDesc')
                 }}
               </p>
             </div>
@@ -767,18 +775,18 @@ onBeforeUnmount(() => {
           <span class="hidden tabular sm:inline">{{ source.width }} × {{ source.height }}</span>
           <span class="hidden tabular sm:inline">{{ formatBytes(source.fileSize) }}</span>
         </template>
-        <span v-else class="truncate">未打开图片</span>
+        <span v-else class="truncate">{{ t('footerNoImage') }}</span>
       </div>
       <div class="flex shrink-0 items-center gap-3">
         <span v-if="source" class="hidden tabular md:inline">
-          缩放 {{ Math.round(viewInfo.zoom * 100) }}%
+          {{ t('footerZoom', { percent: Math.round(viewInfo.zoom * 100) }) }}
         </span>
         <span v-if="viewInfo.cursorX !== null" class="hidden tabular lg:inline">
           {{ viewInfo.cursorX }}, {{ viewInfo.cursorY }}
         </span>
         <span class="inline-flex items-center gap-1.5">
           <Cpu class="size-3" />
-          WASM · {{ threadCount }} 线程
+          {{ t('footerThreads', { count: threadCount }) }}
         </span>
       </div>
     </footer>
@@ -791,7 +799,7 @@ onBeforeUnmount(() => {
         class="flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-primary/60 bg-card/80 px-8 py-6 text-center"
       >
         <CloudUpload class="size-8 text-primary" />
-        <p class="text-sm font-medium">松开即可打开图片</p>
+        <p class="text-sm font-medium">{{ t('dropOpen') }}</p>
         <p class="text-xs text-muted-foreground">PNG · JPEG · WebP · AVIF</p>
       </div>
     </div>

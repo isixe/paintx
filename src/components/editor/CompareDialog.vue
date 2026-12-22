@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '@/lib/i18n';
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import { Download } from '@lucide/vue';
 import Button from '@/components/ui/Button.vue';
@@ -143,8 +144,8 @@ onBeforeUnmount(() => {
 <template>
   <Dialog
     :open="props.open"
-    title="修复前后对比"
-    description="拖动滑块，左右对比原始图片与修复结果。"
+    :title="t('compareTitle')"
+    :description="t('compareDescription')"
     class="max-w-4xl"
     @update:open="(value) => emit('update:open', value)"
   >
@@ -157,12 +158,12 @@ onBeforeUnmount(() => {
         <span
           class="pointer-events-none absolute top-3 left-3 rounded-full border border-border/50 bg-background/80 px-2.5 py-1 text-[11px] font-medium text-foreground backdrop-blur"
         >
-          原图
+          {{ t('viewOriginal') }}
         </span>
         <span
           class="pointer-events-none absolute top-3 right-3 rounded-full bg-primary/90 px-2.5 py-1 text-[11px] font-medium text-primary-foreground backdrop-blur"
         >
-          修复后
+          {{ t('viewResult') }}
         </span>
       </div>
 
@@ -173,15 +174,15 @@ onBeforeUnmount(() => {
         max="100"
         step="0.5"
         class="compare-range w-full"
-        aria-label="对比分割线位置"
+        :aria-label="t('compareSliderAria')"
       />
     </div>
 
     <div class="flex flex-wrap items-center justify-end gap-2">
-      <Button variant="outline" @click="emit('update:open', false)">关闭</Button>
+      <Button variant="outline" @click="emit('update:open', false)">{{ t('close') }}</Button>
       <Button @click="emit('export')">
         <Download class="size-4" />
-        导出修复结果
+        {{ t('exportResult') }}
       </Button>
     </div>
   </Dialog>

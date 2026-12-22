@@ -1,4 +1,5 @@
 import { MODEL_INPUT_SIZE } from './config';
+import { t } from './i18n';
 import type { Inpainter } from './inpainter';
 import { buildModelInput, composeResult, computeRoi, getMaskBounds } from './mask';
 import type { InpaintOutcome } from './types';
@@ -18,7 +19,7 @@ export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutc
 
   const bounds = getMaskBounds(maskCanvas);
   if (!bounds) {
-    throw new Error('请先在图片上涂抹需要修复的区域');
+    throw new Error(t('errMaskRequired'));
   }
 
   const roi = computeRoi(bounds, bitmap.width, bitmap.height);
@@ -28,7 +29,7 @@ export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutc
   roiCanvas.width = size;
   roiCanvas.height = size;
   const roiCtx = roiCanvas.getContext('2d', { willReadFrequently: true });
-  if (!roiCtx) throw new Error('无法创建画布上下文');
+  if (!roiCtx) throw new Error(t('errCanvasContext'));
 
   roiCtx.imageSmoothingEnabled = true;
   roiCtx.imageSmoothingQuality = 'high';
@@ -38,7 +39,7 @@ export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutc
   mask512.width = size;
   mask512.height = size;
   const maskCtx = mask512.getContext('2d', { willReadFrequently: true });
-  if (!maskCtx) throw new Error('无法创建画布上下文');
+  if (!maskCtx) throw new Error(t('errCanvasContext'));
   maskCtx.imageSmoothingEnabled = true;
   maskCtx.drawImage(maskCanvas, roi.x, roi.y, roi.w, roi.h, 0, 0, size, size);
 
@@ -53,7 +54,7 @@ export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutc
   patch512.width = size;
   patch512.height = size;
   const patchCtx = patch512.getContext('2d');
-  if (!patchCtx) throw new Error('无法创建画布上下文');
+  if (!patchCtx) throw new Error(t('errCanvasContext'));
   patchCtx.putImageData(new ImageData(data, size, size), 0, 0);
 
   const feather = options.featherPx ?? Math.max(2, Math.round((roi.w / size) * 3));

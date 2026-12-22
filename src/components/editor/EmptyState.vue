@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '@/lib/i18n';
 import { Cpu, ShieldCheck, Sparkles, CloudUpload } from '@lucide/vue';
 
 const emit = defineEmits<{ pick: [] }>();
@@ -10,10 +11,10 @@ const emit = defineEmits<{ pick: [] }>();
       <div class="space-y-3">
         <div class="space-y-1.5">
           <h1 class="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
-            擦除水印，修复画面
+            {{ t('emptyTitle') }}
           </h1>
           <p class="mx-auto max-w-md text-sm leading-relaxed text-pretty text-muted-foreground">
-            上传图片，涂抹想去掉的区域，LaMa 模型会在浏览器里补全背景。全程本地完成，图片不会离开你的设备。
+            {{ t('emptyDescription') }}
           </p>
         </div>
       </div>
@@ -30,11 +31,11 @@ const emit = defineEmits<{ pick: [] }>();
         </span>
         <span class="space-y-1">
           <span class="block text-sm font-medium">
-            拖拽图片到这里，或
-            <span class="text-primary group-hover:underline">点击选择</span>
+            {{ t('emptyDropPrefix') }}
+            <span class="text-primary group-hover:underline">{{ t('emptyDropAction') }}</span>
           </span>
           <span class="block text-xs text-muted-foreground">
-            支持 PNG · JPEG · WebP · AVIF，也支持 Ctrl+V 粘贴
+            {{ t('emptyFormats') }}
           </span>
         </span>
       </button>
@@ -42,15 +43,15 @@ const emit = defineEmits<{ pick: [] }>();
       <div class="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
         <span class="inline-flex items-center gap-1.5">
           <ShieldCheck class="size-3.5 text-primary/80" />
-          图片不上传
+          {{ t('emptyFeatureLocal') }}
         </span>
         <span class="inline-flex items-center gap-1.5">
           <Cpu class="size-3.5 text-primary/80" />
-          WASM 本地推理
+          {{ t('emptyFeatureWasm') }}
         </span>
         <span class="inline-flex items-center gap-1.5">
           <Sparkles class="size-3.5 text-primary/80" />
-          画笔 / 矩形蒙版
+          {{ t('emptyFeatureMask') }}
         </span>
       </div>
     </div>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '@/lib/i18n';
 import { Check, ChevronDown } from '@lucide/vue';
 import {
   SelectContent,
@@ -44,7 +45,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
         )
       "
     >
-      <SelectValue :placeholder="props.placeholder ?? '请选择'" />
+      <SelectValue :placeholder="props.placeholder ?? t('selectPlaceholder')" />
       <SelectIcon>
         <ChevronDown class="size-4 opacity-60" />
       </SelectIcon>

@@ -8,6 +8,7 @@ import {
   modelCacheKey,
   type ModelDescriptor,
 } from './config';
+import { t } from './i18n';
 
 export interface ModelLoadResult {
   buffer: ArrayBuffer;
@@ -30,7 +31,7 @@ export function readSelectedModelId(): string | null {
   try {
     return localStorage.getItem(MODEL_ID_STORAGE_KEY);
   } catch (error) {
-    console.warn('无法读取模型选择设置', error);
+    console.warn(t('warnReadModelSelection'), error);
     return null;
   }
 }
@@ -39,7 +40,7 @@ export function persistSelectedModelId(id: string): void {
   try {
     localStorage.setItem(MODEL_ID_STORAGE_KEY, id);
   } catch (error) {
-    console.warn('无法保存模型选择设置', error);
+    console.warn(t('warnSaveModelSelection'), error);
   }
 }
 
@@ -53,7 +54,7 @@ export function readFavoriteModelIds(): string[] {
     const validIds = new Set(MODELS.map((model) => model.id));
     return [...new Set(parsed.filter((id): id is string => typeof id === 'string' && validIds.has(id)))];
   } catch (error) {
-    console.warn('无法读取收藏的模型', error);
+    console.warn(t('warnReadFavorites'), error);
     return [];
   }
 }
@@ -63,7 +64,7 @@ export function persistFavoriteModelIds(ids: string[]): void {
     if (typeof localStorage === 'undefined') return;
     localStorage.setItem(FAVORITE_MODEL_IDS_STORAGE_KEY, JSON.stringify([...new Set(ids)]));
   } catch (error) {
-    console.warn('无法保存收藏的模型', error);
+    console.warn(t('warnSaveFavorites'), error);
   }
 }
 
@@ -137,7 +138,13 @@ async function fetchWithProgress(
 ): Promise<ArrayBuffer> {
   const response = await fetch(url, { signal });
   if (!response.ok) {
-    throw new Error(`模型下载失败 (HTTP ${response.status} ${response.statusText || 'Error'})：${url}`);
+    throw new Error(
+      t('errModelHttp', {
+        status: response.status,
+        statusText: response.statusText || 'Error',
+        url,
+      }),
+    );
   }
   const total = Number(response.headers.get('content-length') || 0);
   const body = response.body;
@@ -145,7 +152,7 @@ async function fetchWithProgress(
   if (!body) {
     const buffer = await response.arrayBuffer();
     if (buffer.byteLength < 1_000_000) {
-      throw new Error(`模型文件无效（仅 ${buffer.byteLength} 字节）：${url}`);
+      throw new Error(t('errModelInvalidFile', { bytes: buffer.byteLength, url }));
     }
     onProgress?.(buffer.byteLength, buffer.byteLength || total);
     return buffer;
@@ -172,7 +179,7 @@ async function fetchWithProgress(
     offset += chunk.byteLength;
   }
   if (merged.byteLength < 1_000_000) {
-    throw new Error(`模型文件无效（仅 ${merged.byteLength} 字节）：${url}`);
+    throw new Error(t('errModelInvalidFile', { bytes: merged.byteLength, url }));
   }
   return merged.buffer;
 }
@@ -187,16 +194,16 @@ export async function loadModelBuffer(options: {
   const cached = await readCachedModel(model);
   if (cached) {
     onProgress?.(cached.byteLength, cached.byteLength);
-    return { buffer: cached, source: '浏览器缓存', cached: true };
+    return { buffer: cached, source: t('sourceBrowserCache'), cached: true };
   }
 
   if (await probeLocalModel(model)) {
     const buffer = await fetchWithProgress(localModelUrl(model), onProgress, signal);
     const cached = await cacheModel(buffer, model);
-    return { buffer, source: '本地模型', cached };
+    return { buffer, source: t('sourceLocalModel'), cached };
   }
 
-  let lastError: unknown = new Error('模型下载失败');
+  let lastError: unknown = new Error(t('errModelDownload'));
   for (const source of model.sources) {
     try {
       const buffer = await fetchWithProgress(source.url, onProgress, signal);
@@ -208,7 +215,7 @@ export async function loadModelBuffer(options: {
     }
   }
 
-  throw lastError instanceof Error ? lastError : new Error('模型下载失败');
+  throw lastError instanceof Error ? lastError : new Error(t('errModelDownload'));
 }
 
 export function initialModelId(): string {

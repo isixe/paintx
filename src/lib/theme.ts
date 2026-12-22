@@ -1,4 +1,5 @@
 import { ref } from 'vue';
+import { t } from './i18n';
 
 export type Theme = 'light' | 'dark';
 
@@ -10,7 +11,7 @@ function readTheme(): Theme {
   try {
     return localStorage.getItem(STORAGE_KEY) === 'dark' ? 'dark' : 'light';
   } catch (error) {
-    console.warn('无法读取主题设置', error);
+    console.warn(t('warnReadTheme'), error);
     return 'light';
   }
 }
@@ -27,7 +28,7 @@ export function applyTheme(next: Theme) {
   try {
     localStorage.setItem(STORAGE_KEY, next);
   } catch (error) {
-    console.warn('无法保存主题设置', error);
+    console.warn(t('warnSaveTheme'), error);
   }
 }
 

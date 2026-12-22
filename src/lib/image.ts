@@ -1,8 +1,9 @@
+import { t } from './i18n';
 import type { ImageSource, OutputFormat } from './types';
 
 export async function loadImageFile(file: File): Promise<ImageSource> {
   if (!file.type.startsWith('image/')) {
-    throw new Error('请选择 PNG、JPEG 或 WebP 图片');
+    throw new Error(t('errChooseImage'));
   }
   const bitmap = await createImageBitmap(file);
   const baseName = file.name.replace(/\.[^.]+$/, '') || 'image';
@@ -24,7 +25,7 @@ export function canvasToBlob(
     canvas.toBlob(
       (blob) => {
         if (blob) resolve(blob);
-        else reject(new Error('图片导出失败'));
+        else reject(new Error(t('errImageExport')));
       },
       format,
       format === 'image/png' ? undefined : quality,

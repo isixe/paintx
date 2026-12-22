@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import type { Component } from 'vue';
+import { t } from '@/lib/i18n';
+import { computed, type Component } from 'vue';
 import {
   Brush,
   Eraser,
@@ -10,6 +11,7 @@ import {
   Trash,
   Undo2,
 } from '@lucide/vue';
+import LanguageMenu from '@/components/ui/LanguageMenu.vue';
 import Tooltip from '@/components/ui/Tooltip.vue';
 import { cn } from '@/lib/cn';
 import type { ToolMode } from '@/lib/types';
@@ -30,12 +32,12 @@ const emit = defineEmits<{
   fit: [];
 }>();
 
-const tools: { value: ToolMode; label: string; icon: Component }[] = [
-  { value: 'pan', label: '平移视图', icon: Hand },
-  { value: 'brush', label: '画笔 · 涂抹要修复的区域', icon: Brush },
-  { value: 'rect', label: '矩形 · 框选整块水印', icon: SquareDashed },
-  { value: 'erase', label: '橡皮擦 · 从蒙版中减去', icon: Eraser },
-];
+const tools = computed<{ value: ToolMode; label: string; icon: Component }[]>(() => [
+  { value: 'pan', label: t('toolPan'), icon: Hand },
+  { value: 'brush', label: t('toolBrush'), icon: Brush },
+  { value: 'rect', label: t('toolRect'), icon: SquareDashed },
+  { value: 'erase', label: t('toolErase'), icon: Eraser },
+]);
 
 const itemClass =
   'relative inline-flex size-9 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-35';
@@ -67,10 +69,10 @@ function onSelect(value: ToolMode) {
 
     <span class="mx-1 h-6 w-px bg-border lg:h-px lg:w-6" aria-hidden="true"></span>
 
-    <Tooltip content="撤销 · Ctrl+Z" side="left">
+    <Tooltip :content="t('undoTooltip')" side="left">
       <button
         type="button"
-        aria-label="撤销"
+        :aria-label="t('undo')"
         :disabled="!props.canUndo || props.disabled"
         :class="itemClass"
         @click="emit('undo')"
@@ -79,10 +81,10 @@ function onSelect(value: ToolMode) {
       </button>
     </Tooltip>
 
-    <Tooltip content="重做 · Ctrl+Shift+Z" side="left">
+    <Tooltip :content="t('redoTooltip')" side="left">
       <button
         type="button"
-        aria-label="重做"
+        :aria-label="t('redo')"
         :disabled="!props.canRedo || props.disabled"
         :class="itemClass"
         @click="emit('redo')"
@@ -91,10 +93,10 @@ function onSelect(value: ToolMode) {
       </button>
     </Tooltip>
 
-    <Tooltip content="清空蒙版" side="left">
+    <Tooltip :content="t('clearMask')" side="left">
       <button
         type="button"
-        aria-label="清空蒙版"
+        :aria-label="t('clearMask')"
         :disabled="!props.hasMask || props.disabled"
         :class="cn(itemClass, 'hover:text-destructive')"
         @click="emit('clear')"
@@ -105,10 +107,10 @@ function onSelect(value: ToolMode) {
 
     <span class="mx-1 h-6 w-px bg-border lg:h-px lg:w-6" aria-hidden="true"></span>
 
-    <Tooltip content="适应窗口" side="left">
+    <Tooltip :content="t('fitView')" side="left">
       <button
         type="button"
-        aria-label="适应窗口"
+        :aria-label="t('fitView')"
         :disabled="props.disabled"
         :class="itemClass"
         @click="emit('fit')"
@@ -116,5 +118,9 @@ function onSelect(value: ToolMode) {
         <Maximize2 class="size-[18px]" />
       </button>
     </Tooltip>
+
+    <span class="mx-1 h-6 w-px bg-border lg:h-px lg:w-6" aria-hidden="true"></span>
+
+    <LanguageMenu side="right" align="center" :trigger-class="itemClass" />
   </div>
 </template>

@@ -31,7 +31,20 @@ const {
             document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#0f1217');
           }
         } catch (error) {
-          console.warn('无法读取主题设置', error);
+          console.warn('Could not read theme setting', error);
+        }
+        try {
+          const storedLocale = localStorage.getItem('paintx.locale');
+          const browserLocale = (navigator.languages?.[0] || navigator.language || 'zh').toLowerCase();
+          const locale =
+            storedLocale === 'zh' || storedLocale === 'en'
+              ? storedLocale
+              : browserLocale.startsWith('zh')
+                ? 'zh'
+                : 'en';
+          document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
+        } catch {
+          // Ignore storage or navigator errors.
         }
       })();
     </script>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '@/lib/i18n';
 import { computed } from 'vue';
 import {
   CircleExclamationPoint,
@@ -43,25 +44,28 @@ const feather = defineModel<number>('feather', { required: true });
 const outputFormat = defineModel<string>('outputFormat', { required: true });
 const quality = defineModel<number>('quality', { required: true });
 
-const formatOptions = [
-  { value: 'image/png', label: 'PNG · 无损' },
-  { value: 'image/jpeg', label: 'JPEG · 更小' },
-  { value: 'image/webp', label: 'WebP · 高效' },
-];
+const formatOptions = computed(() => [
+  { value: 'image/png', label: t('formatPng') },
+  { value: 'image/jpeg', label: t('formatJpeg') },
+  { value: 'image/webp', label: t('formatWebp') },
+]);
 
 const currentModel = computed(() => getModelById(props.selectedModel));
 const modelOptions = MODELS.map((model) => ({ value: model.id, label: model.label }));
+const modelDescription = computed(() =>
+  currentModel.value.id === 'lama-512-fp16' ? t('modelDescFp16') : t('modelDescInt8'),
+);
 
 const badge = computed(() => {
   switch (props.modelState) {
     case 'ready':
-      return { text: '模型就绪', variant: 'success' as const };
+      return { text: t('badgeReady'), variant: 'success' as const };
     case 'loading':
-      return { text: '加载中', variant: 'warning' as const };
+      return { text: t('badgeLoading'), variant: 'warning' as const };
     case 'error':
-      return { text: '加载失败', variant: 'destructive' as const };
+      return { text: t('badgeError'), variant: 'destructive' as const };
     default:
-      return { text: '未加载', variant: 'outline' as const };
+      return { text: t('badgeIdle'), variant: 'outline' as const };
   }
 });
 
@@ -75,21 +79,23 @@ const processDisabled = computed(
 
 const processLabel = computed(() => {
   if (props.processing) {
-    return props.stage === 'inference' ? '正在修复…' : '准备中…';
+    return props.stage === 'inference' ? t('processInpainting') : t('processPreparing');
   }
-  if (props.viewingOriginal) return '正在查看原图';
-  if (props.modelState === 'loading') return '模型加载中…';
-  return '开始修复';
+  if (props.viewingOriginal) return t('processViewingOriginal');
+  if (props.modelState === 'loading') return t('processModelLoading');
+  return t('processStart');
 });
 
 const hint = computed(() => {
-  if (!props.hasSource) return '先导入一张图片，再开始涂抹。';
-  if (props.viewingOriginal) return '当前显示原图，切回“修复后”后可继续涂抹和修复。';
-  if (props.modelState === 'loading') return `首次使用需要下载约 ${formatBytes(currentModel.value.expectedBytes)} 的模型，之后会从浏览器缓存秒开。`;
-  if (props.modelState === 'error') return '模型加载失败，可在设置页面中重试或更换来源。';
-  if (props.processing) return '正在本地推理，期间可以先看画布上的进度提示。';
-  if (!props.hasMask) return '用画笔或矩形在图片上涂抹水印、文字或多余物体。';
-  return '蒙版已就绪，点击上方按钮在浏览器内完成修复。';
+  if (!props.hasSource) return t('hintNoSource');
+  if (props.viewingOriginal) return t('hintOriginal');
+  if (props.modelState === 'loading') {
+    return t('hintLoading', { size: formatBytes(currentModel.value.expectedBytes) });
+  }
+  if (props.modelState === 'error') return t('hintError');
+  if (props.processing) return t('hintProcessing');
+  if (!props.hasMask) return t('hintNoMask');
+  return t('hintReady');
 });
 
 function onFormatChange(value: string) {
@@ -103,13 +109,13 @@ function onFormatChange(value: string) {
       <section class="space-y-3">
         <div class="flex items-center justify-between">
           <h2 class="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
-            修复
+            {{ t('sideRepair') }}
           </h2>
           <Badge :variant="badge.variant">{{ badge.text }}</Badge>
         </div>
 
         <div class="space-y-1.5">
-          <span class="text-xs text-muted-foreground">修复模型</span>
+          <span class="text-xs text-muted-foreground">{{ t('sideModel') }}</span>
           <Select
             :model-value="selectedModel"
             :options="modelOptions"
@@ -117,7 +123,7 @@ function onFormatChange(value: string) {
             @update:model-value="emit('selectModel', $event)"
           />
           <p class="text-[11px] leading-relaxed text-muted-foreground">
-            {{ currentModel.description }} · {{ formatBytes(currentModel.expectedBytes) }}
+            {{ modelDescription }} · {{ formatBytes(currentModel.expectedBytes) }}
           </p>
         </div>
 
@@ -151,13 +157,13 @@ function onFormatChange(value: string) {
           <div class="flex items-start gap-2">
             <CircleExclamationPoint class="mt-0.5 size-4 shrink-0" />
             <div class="space-y-1.5">
-              <p class="break-words leading-relaxed">{{ props.modelError || '模型加载失败' }}</p>
+              <p class="break-words leading-relaxed">{{ props.modelError || t('errModelLoad') }}</p>
               <button
                 type="button"
                 class="underline underline-offset-2 transition hover:opacity-80"
                 @click="emit('retryModel')"
               >
-                重试加载
+                {{ t('sideRetry') }}
               </button>
             </div>
           </div>
@@ -169,7 +175,7 @@ function onFormatChange(value: string) {
           v-if="props.lastInferenceMs"
           class="flex items-center justify-between rounded-md bg-muted/50 px-2.5 py-1.5 text-xs text-muted-foreground"
         >
-          <span>上次推理耗时</span>
+          <span>{{ t('sideLastInference') }}</span>
           <span class="tabular text-foreground/85">
             {{ (props.lastInferenceMs / 1000).toFixed(1) }} s
           </span>
@@ -180,12 +186,12 @@ function onFormatChange(value: string) {
 
       <section class="space-y-4">
         <h2 class="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
-          蒙版与笔刷
+          {{ t('sideMaskBrush') }}
         </h2>
 
         <div class="space-y-1.5">
           <div class="flex items-center justify-between text-sm">
-            <span class="text-muted-foreground">笔刷大小</span>
+            <span class="text-muted-foreground">{{ t('sideBrushSize') }}</span>
             <span class="tabular text-xs text-foreground/80">{{ brushSize }} px</span>
           </div>
           <Slider v-model="brushSize" :min="4" :max="240" :step="1" />
@@ -193,9 +199,9 @@ function onFormatChange(value: string) {
 
         <div class="space-y-1.5">
           <div class="flex items-center justify-between text-sm">
-            <span class="text-muted-foreground">边缘羽化</span>
+            <span class="text-muted-foreground">{{ t('sideFeather') }}</span>
             <span class="tabular text-xs text-foreground/80">
-              {{ feather === 0 ? '自动' : `${feather} px` }}
+              {{ feather === 0 ? t('auto') : `${feather} px` }}
             </span>
           </div>
           <Slider v-model="feather" :min="0" :max="40" :step="1" />
@@ -209,7 +215,7 @@ function onFormatChange(value: string) {
           @click="emit('clearMask')"
         >
           <Trash class="size-3.5" />
-          清空蒙版
+          {{ t('clearMask') }}
         </Button>
       </section>
 
@@ -217,12 +223,12 @@ function onFormatChange(value: string) {
 
       <section class="space-y-3">
         <h2 class="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
-          导出
+          {{ t('sideExport') }}
         </h2>
 
         <div class="space-y-3">
           <div class="space-y-1.5">
-            <span class="text-xs text-muted-foreground">格式</span>
+            <span class="text-xs text-muted-foreground">{{ t('sideFormat') }}</span>
             <Select
               :model-value="outputFormat"
               :options="formatOptions"
@@ -230,7 +236,7 @@ function onFormatChange(value: string) {
             />
           </div>
           <div v-if="outputFormat !== 'image/png'" class="space-y-1">
-            <span class="text-xs text-muted-foreground">质量 · {{ quality }}%</span>
+            <span class="text-xs text-muted-foreground">{{ t('sideQuality', { quality }) }}</span>
             <Slider v-model="quality" :min="40" :max="100" :step="1" />
           </div>
         </div>
@@ -241,7 +247,7 @@ function onFormatChange(value: string) {
           @click="emit('exportResult')"
         >
           <Download class="size-4" />
-          导出结果
+          {{ t('sideExportResult') }}
         </Button>
       </section>
     </div>

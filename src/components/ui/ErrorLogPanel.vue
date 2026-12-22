@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '@/lib/i18n';
 import { ref, watch } from 'vue';
 import { Check, CircleExclamationPoint, Copy, X } from '@lucide/vue';
 
@@ -28,7 +29,7 @@ async function copyLog() {
       copied.value = false;
     }, 1800);
   } catch (error) {
-    console.warn('无法复制错误日志', error);
+    console.warn(t('warnCopyLog'), error);
   }
 }
 </script>
@@ -51,7 +52,7 @@ async function copyLog() {
       <header class="flex items-center justify-between gap-3 border-b border-border/70 px-3.5 py-2.5">
         <div class="flex items-center gap-2 text-xs font-medium text-destructive">
           <CircleExclamationPoint class="size-4 shrink-0" />
-          错误日志
+          {{ t('errorLogTitle') }}
         </div>
         <div class="flex items-center gap-1.5">
           <button
@@ -61,12 +62,12 @@ async function copyLog() {
           >
             <Check v-if="copied" class="size-3.5 text-success" />
             <Copy v-else class="size-3.5" />
-            {{ copied ? '已复制' : '复制日志' }}
+            {{ copied ? t('copied') : t('copyLog') }}
           </button>
           <button
             type="button"
             class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-            aria-label="关闭错误日志"
+            :aria-label="t('closeErrorLog')"
             @click="emit('close')"
           >
             <X class="size-4" />

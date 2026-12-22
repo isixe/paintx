@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { t } from '@/lib/i18n';
 import {
   DialogClose,
   DialogContent,
@@ -44,7 +45,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>();
         <slot />
         <DialogClose
           class="absolute top-4 right-4 inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-          aria-label="关闭"
+          :aria-label="t('close')"
         >
           <X class="size-4" />
         </DialogClose>

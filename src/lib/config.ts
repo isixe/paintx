@@ -14,7 +14,6 @@ export interface ModelSource {
 export interface ModelDescriptor {
   id: string;
   label: string;
-  description: string;
   file: string;
   inputSize: number;
   expectedBytes: number;
@@ -34,7 +33,6 @@ export const MODELS: ModelDescriptor[] = [
   {
     id: 'lama-512-int8',
     label: 'LaMa 512 · INT8',
-    description: '速度快，推荐日常使用',
     file: 'lama_512_int8.onnx',
     inputSize: 512,
     expectedBytes: 62_074_990,
@@ -43,7 +41,6 @@ export const MODELS: ModelDescriptor[] = [
   {
     id: 'lama-512-fp16',
     label: 'LaMa 512 · FP16',
-    description: '精度更高，下载体积更大',
     file: 'lama_512_fp16.onnx',
     inputSize: 512,
     expectedBytes: 106_559_381,

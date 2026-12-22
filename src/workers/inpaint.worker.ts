@@ -1,11 +1,13 @@
 import * as ort from 'onnxruntime-web/wasm';
 import { floatOutputToRgba } from '../lib/mask';
+import { translateMessage, type Locale } from '../locales/messages';
 
 interface InitMessage {
   type: 'init';
   model: ArrayBuffer;
   wasmPaths: string;
   numThreads: number;
+  locale: Locale;
 }
 
 interface RunMessage {
@@ -23,10 +25,12 @@ const scope = self as unknown as {
 };
 
 let session: ort.InferenceSession | null = null;
+let locale: Locale = 'zh';
 let inputName = 'input';
 let outputName = 'output';
 
 async function handleInit(message: InitMessage) {
+  locale = message.locale;
   ort.env.wasm.wasmPaths = message.wasmPaths;
   ort.env.wasm.numThreads = Math.max(1, message.numThreads);
   ort.env.wasm.simd = true;
@@ -51,7 +55,7 @@ async function handleInit(message: InitMessage) {
 }
 
 async function handleRun(message: RunMessage) {
-  if (!session) throw new Error('推理模型尚未初始化');
+  if (!session) throw new Error(translateMessage(locale, 'workerModelNotInitialized'));
 
   const size = message.size;
   const tensor = new ort.Tensor('float32', new Float32Array(message.input), [1, 4, size, size]);
@@ -62,11 +66,16 @@ async function handleRun(message: RunMessage) {
   const output = outputs[outputName];
   const values = output?.data;
   if (!values || !(values instanceof Float32Array)) {
-    throw new Error('模型输出格式不受支持');
+    throw new Error(translateMessage(locale, 'workerUnsupportedOutput'));
   }
   const area = size * size;
   if (values.length < area * 3) {
-    throw new Error(`模型输出尺寸异常：期望至少 ${area * 3} 个像素值，实际 ${values.length}`);
+    throw new Error(
+      translateMessage(locale, 'workerUnexpectedOutputSize', {
+        expected: area * 3,
+        actual: values.length,
+      }),
+    );
   }
 
   const rgba = floatOutputToRgba(values, size);
@@ -82,7 +91,7 @@ scope.onmessage = (event) => {
       ? handleInit(message)
       : message.type === 'run'
         ? handleRun(message)
-        : Promise.reject(new Error(`未知消息类型`));
+        : Promise.reject(new Error(translateMessage(locale, 'workerUnknownMessage')));
 
   task.catch((error: unknown) => {
     scope.postMessage({

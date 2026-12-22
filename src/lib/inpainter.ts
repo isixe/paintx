@@ -1,4 +1,5 @@
 import { ORT_ASSET_BASE } from './config';
+import { getLocale, t } from './i18n';
 
 interface WorkerReady {
   type: 'ready';
@@ -109,8 +110,8 @@ export class Inpainter {
 
     worker.onerror = (event) => {
       const detail = event.filename
-        ? `${event.message || '推理线程启动失败'} (${event.filename}:${event.lineno}:${event.colno})`
-        : event.message || '推理线程启动失败';
+        ? `${event.message || t('errWorkerStart')} (${event.filename}:${event.lineno}:${event.colno})`
+        : event.message || t('errWorkerStart');
       const error = new Error(detail);
       this.initWaiter?.reject(error);
       this.initWaiter = null;
@@ -123,6 +124,7 @@ export class Inpainter {
         model,
         wasmPaths: new URL(ORT_ASSET_BASE, location.origin).href,
         numThreads: threads,
+        locale: getLocale(),
       },
       [model],
     );
@@ -132,7 +134,7 @@ export class Inpainter {
 
   run(input: Float32Array, size: number): Promise<{ data: Uint8ClampedArray<ArrayBuffer>; ms: number }> {
     if (!this.worker || !this.ready) {
-      return Promise.reject(new Error('推理模型尚未就绪'));
+      return Promise.reject(new Error(t('errInferenceNotReady')));
     }
     const id = this.nextId++;
     const promise = new Promise<{ data: Uint8ClampedArray<ArrayBuffer>; ms: number }>((resolve, reject) => {
@@ -151,7 +153,7 @@ export class Inpainter {
   }
 
   dispose() {
-    const error = new Error('推理线程已关闭');
+    const error = new Error(t('errInferenceDisposed'));
     this.worker?.terminate();
     this.worker = null;
     this.ready = false;

@@ -22,6 +22,7 @@ import {
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
+import LanguageMenu from '@/components/ui/LanguageMenu.vue';
 import { buttonVariants } from '@/components/ui/button-variants';
 import {
   MODELS,
@@ -31,6 +32,7 @@ import {
 import { cn } from '@/lib/cn';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
 import { formatBytes } from '@/lib/image';
+import { initLocale, t } from '@/lib/i18n';
 import {
   clearCachedModel,
   initialModelId,
@@ -43,44 +45,47 @@ import { applyTheme, initTheme, theme, toggleTheme } from '@/lib/theme';
 
 type SectionId = 'model' | 'cache' | 'appearance' | 'about';
 
-const sections = [
-  {
-    id: 'model',
-    label: '模型与推理',
-    description: '来源、文件与运行状态',
-    heading: '模型与推理',
-    intro: '管理浏览器内的 LaMa ONNX 模型来源与 WASM 运行状态。',
-    icon: Cpu,
-  },
-  {
-    id: 'cache',
-    label: '缓存管理',
-    description: '本机模型缓存占用',
-    heading: '缓存管理',
-    intro: '模型缓存在当前浏览器的 Cache Storage 中，用于跳过重复下载。',
-    icon: HardDrive,
-  },
-  {
-    id: 'appearance',
-    label: '外观',
-    description: '浅色与黑夜主题',
-    heading: '外观',
-    intro: '选择界面主题。浅色为默认外观，黑夜主题保留原有的深色视觉样式。',
-    icon: Palette,
-  },
-  {
-    id: 'about',
-    label: '关于',
-    description: '隐私与推理说明',
-    heading: '关于',
-    intro: 'PaintX 是一个完全在浏览器本地运行的图片水印擦除与蒙版修复工具。',
-    icon: Info,
-  },
-] as const;
+const sections = computed(
+  () =>
+    [
+      {
+        id: 'model',
+        label: t('sectionModel'),
+        description: t('sectionModelDescription'),
+        heading: t('sectionModel'),
+        intro: t('sectionModelIntro'),
+        icon: Cpu,
+      },
+      {
+        id: 'cache',
+        label: t('sectionCache'),
+        description: t('sectionCacheDescription'),
+        heading: t('sectionCache'),
+        intro: t('sectionCacheIntro'),
+        icon: HardDrive,
+      },
+      {
+        id: 'appearance',
+        label: t('sectionAppearance'),
+        description: t('sectionAppearanceDescription'),
+        heading: t('sectionAppearance'),
+        intro: t('sectionAppearanceIntro'),
+        icon: Palette,
+      },
+      {
+        id: 'about',
+        label: t('sectionAbout'),
+        description: t('sectionAboutDescription'),
+        heading: t('sectionAbout'),
+        intro: t('sectionAboutIntro'),
+        icon: Info,
+      },
+    ] as const,
+);
 
 const activeSection = ref<SectionId>('model');
 const activeMeta = computed(
-  () => sections.find((section) => section.id === activeSection.value) ?? sections[0],
+  () => sections.value.find((section) => section.id === activeSection.value) ?? sections.value[0],
 );
 
 type DownloadState = 'idle' | 'downloading' | 'done' | 'error';
@@ -203,7 +208,7 @@ async function refreshCacheInfo() {
           if (task.status === 'done') task.status = 'idle';
         }
       } catch (error) {
-        console.warn('无法读取模型缓存信息', error);
+        console.warn(t('warnReadCacheInfo'), error);
       }
     }),
   );
@@ -217,15 +222,15 @@ function progressPercent(task: ModelTask): number {
 function taskBadge(model: ModelDescriptor) {
   const task = modelTasks[model.id];
   if (task.status === 'downloading') {
-    return { text: `下载中 ${progressPercent(task)}%`, variant: 'warning' as const };
+    return { text: t('taskDownloading', { percent: progressPercent(task) }), variant: 'warning' as const };
   }
   if (task.status === 'error') {
-    return { text: '下载失败', variant: 'destructive' as const };
+    return { text: t('taskDownloadFailed'), variant: 'destructive' as const };
   }
   if (task.cached) {
-    return { text: '已下载', variant: 'success' as const };
+    return { text: t('taskDownloaded'), variant: 'success' as const };
   }
-  return { text: '未下载', variant: 'outline' as const };
+  return { text: t('taskNotDownloaded'), variant: 'outline' as const };
 }
 
 function isFavorite(id: string): boolean {
@@ -240,7 +245,9 @@ function toggleFavorite(model: ModelDescriptor) {
   favoriteIds.value = next;
   persistFavoriteModelIds(next);
   showToast(
-    currentlyFavorite ? `已取消收藏 ${model.label}` : `已收藏 ${model.label}`,
+    currentlyFavorite
+      ? t('toastFavoriteRemoved', { label: model.label })
+      : t('toastFavoriteAdded', { label: model.label }),
     'info',
   );
 }
@@ -262,7 +269,7 @@ function toggleSelectAll() {
 function handleBatchFavorite() {
   const targets = checkedModels.value;
   if (!targets.length) {
-    showToast('请先勾选要处理的模型', 'info');
+    showToast(t('toastSelectModelsFirst'), 'info');
     return;
   }
 
@@ -275,8 +282,8 @@ function handleBatchFavorite() {
   persistFavoriteModelIds(next);
   showToast(
     shouldFavorite
-      ? `已收藏 ${targets.length} 个模型`
-      : `已取消收藏 ${targets.length} 个模型`,
+      ? t('toastBatchFavorited', { count: targets.length })
+      : t('toastBatchUnfavorited', { count: targets.length }),
     'info',
   );
 }
@@ -290,7 +297,7 @@ async function handleDownloadModel(
   if (task.status === 'downloading') return;
 
   if (task.cached && !force) {
-    if (notify) showToast(`${model.label} 已缓存，无需重复下载`, 'info');
+    if (notify) showToast(t('toastAlreadyCached', { label: model.label }), 'info');
     return;
   }
 
@@ -308,7 +315,7 @@ async function handleDownloadModel(
     try {
       await clearCachedModel(model);
     } catch (error) {
-      console.warn('无法清除旧模型缓存', error);
+      console.warn(t('warnClearOldCache'), error);
     }
     if (downloadControllers.get(model.id) !== controller) return;
     task.cached = false;
@@ -336,7 +343,13 @@ async function handleDownloadModel(
       task.status = 'done';
       task.error = null;
       if (notify) {
-        showToast(`已下载 ${model.label} · ${formatBytes(result.buffer.byteLength)}`, 'success');
+        showToast(
+          t('toastModelDownloaded', {
+            label: model.label,
+            size: formatBytes(result.buffer.byteLength),
+          }),
+          'success',
+        );
       }
     } else {
       task.status = 'error';
@@ -344,8 +357,8 @@ async function handleDownloadModel(
       task.bytes = 0;
       task.loaded = 0;
       task.total = model.expectedBytes;
-      task.error = '浏览器缓存写入失败，模型未保存到本地';
-      if (notify) showToast(`${model.label} 缓存写入失败`, 'error');
+      task.error = t('errCacheWriteFailed');
+      if (notify) showToast(t('toastCacheWriteFailed', { label: model.label }), 'error');
     }
   } catch (error) {
     if (downloadControllers.get(model.id) !== controller) return;
@@ -357,8 +370,8 @@ async function handleDownloadModel(
     }
     task.status = 'error';
     task.error = errorMessage(error);
-    errorLog.value = formatErrorLog(error, `下载模型失败：${model.label}`);
-    if (notify) showToast(`模型下载失败：${task.error}`, 'error');
+    errorLog.value = formatErrorLog(error, t('errDownloadModel', { label: model.label }));
+    if (notify) showToast(t('toastModelDownloadFailed', { error: task.error }), 'error');
   } finally {
     if (downloadControllers.get(model.id) === controller) {
       downloadControllers.delete(model.id);
@@ -369,7 +382,7 @@ async function handleDownloadModel(
 async function handleBatchDownload() {
   const targets = batchDownloadTargets.value;
   if (!targets.length) {
-    showToast('所选模型都已缓存或正在下载', 'info');
+    showToast(t('toastAllCachedOrDownloading'), 'info');
     return;
   }
 
@@ -380,16 +393,16 @@ async function handleBatchDownload() {
   const failed = targets.length - downloaded;
 
   if (failed > 0) {
-    showToast(`批量下载完成：成功 ${downloaded} 个，失败 ${failed} 个`, 'error');
+    showToast(t('toastBatchDownloadDone', { success: downloaded, failed }), 'error');
   } else {
-    showToast(`已下载 ${downloaded} 个模型`, 'success');
+    showToast(t('toastModelsDownloaded', { count: downloaded }), 'success');
   }
 }
 
 async function handleBatchDelete() {
   const targets = batchDeleteTargets.value;
   if (!targets.length) {
-    showToast('请先勾选已缓存的模型', 'info');
+    showToast(t('toastSelectCachedModels'), 'info');
     return;
   }
 
@@ -401,7 +414,7 @@ async function handleBatchDelete() {
     const model = targets[index];
     if (result.status === 'rejected') {
       failed += 1;
-      errorLog.value = formatErrorLog(result.reason, `批量删除模型缓存失败：${model.label}`);
+      errorLog.value = formatErrorLog(result.reason, t('errBatchDelete', { label: model.label }));
       return;
     }
     Object.assign(modelTasks[model.id], createTask(model));
@@ -409,9 +422,9 @@ async function handleBatchDelete() {
   });
 
   if (failed > 0) {
-    showToast(`批量删除完成：成功 ${deleted} 个，失败 ${failed} 个`, 'error');
+    showToast(t('toastBatchDeleteDone', { success: deleted, failed }), 'error');
   } else {
-    showToast(`已删除 ${deleted} 个本地模型`, 'info');
+    showToast(t('toastModelsDeleted', { count: deleted }), 'info');
   }
 }
 
@@ -429,7 +442,10 @@ async function handleClearCache() {
   results.forEach((result, index) => {
     if (result.status === 'rejected') {
       failed += 1;
-      errorLog.value = formatErrorLog(result.reason, `清除模型缓存失败：${targets[index].label}`);
+      errorLog.value = formatErrorLog(
+        result.reason,
+        t('errClearCacheFor', { label: targets[index].label }),
+      );
       return;
     }
     const model = targets[index];
@@ -445,14 +461,15 @@ async function handleClearCache() {
   });
 
   if (failed > 0) {
-    showToast(`有 ${failed} 个模型缓存清除失败`, 'error');
+    showToast(t('toastBatchClearCacheFailed', { count: failed }), 'error');
   } else {
-    showToast('已清除浏览器中的模型缓存', 'info');
+    showToast(t('toastBrowserCacheCleared'), 'info');
   }
 }
 
 onMounted(async () => {
   initTheme();
+  initLocale();
   await refreshCacheInfo();
   if (!selectedTask.value.cached) {
     void handleDownloadModel(selectedModel.value, { notify: false });
@@ -475,7 +492,7 @@ onBeforeUnmount(() => {
         <a
           href="/"
           class="flex min-w-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-          aria-label="返回 PaintX 编辑器"
+          :aria-label="t('ariaBackEditor')"
         >
           <div
             class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/15 text-primary"
@@ -488,14 +505,14 @@ onBeforeUnmount(() => {
               <Badge variant="outline" class="hidden sm:inline-flex">Web</Badge>
             </div>
             <p class="hidden truncate text-[11px] text-muted-foreground sm:block">
-              浏览器本地水印擦除 · 蒙版修复
+              {{ t('appSubtitle') }}
             </p>
           </div>
         </a>
         <span class="hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
         <span class="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground sm:inline-flex">
           <Settings2 class="size-3.5" />
-          设置
+          {{ t('settingsTitle') }}
         </span>
       </div>
 
@@ -503,22 +520,24 @@ onBeforeUnmount(() => {
         <button
           type="button"
           class="inline-flex size-8 items-center justify-center rounded-full border border-border bg-card/60 text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-          :title="theme === 'dark' ? '切换到浅色模式' : '切换到黑夜模式'"
-          :aria-label="theme === 'dark' ? '切换到浅色模式' : '切换到黑夜模式'"
+          :title="theme === 'dark' ? t('themeToLight') : t('themeToDark')"
+          :aria-label="theme === 'dark' ? t('themeToLight') : t('themeToDark')"
           @click="toggleTheme"
         >
           <Sun v-if="theme === 'dark'" class="size-4" />
           <Moon v-else class="size-4" />
         </button>
 
+        <LanguageMenu />
+
         <a
           href="/"
           :class="cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5')"
-          aria-label="返回编辑器"
+          :aria-label="t('backToEditor')"
         >
           <ArrowLeft class="size-4" />
-          <span class="hidden sm:inline">返回编辑器</span>
-          <span class="sm:hidden">返回</span>
+          <span class="hidden sm:inline">{{ t('backToEditor') }}</span>
+          <span class="sm:hidden">{{ t('back') }}</span>
         </a>
       </div>
     </header>
@@ -529,16 +548,17 @@ onBeforeUnmount(() => {
           class="shrink-0 border-b border-border/80 bg-card/40 lg:flex lg:h-full lg:w-64 lg:flex-col lg:border-r lg:border-b-0"
         >
           <div class="flex min-w-0 flex-col gap-3 p-3 sm:p-4 lg:flex-1 lg:gap-5 lg:p-5">
-            <div class="hidden min-w-0 lg:block">
+            <div class="hidden min-w-0 lg:flex lg:items-start lg:justify-between lg:gap-2">
               <div class="min-w-0">
-                <p class="text-sm font-semibold tracking-tight">设置</p>
+                <p class="text-sm font-semibold tracking-tight">{{ t('settingsTitle') }}</p>
                 <p class="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
-                  管理模型、缓存与界面偏好
+                  {{ t('settingsSidebarDescription') }}
                 </p>
               </div>
+              <LanguageMenu align="start" />
             </div>
 
-            <nav class="flex gap-1 overflow-x-auto pb-0.5 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0" aria-label="设置导航">
+            <nav class="flex gap-1 overflow-x-auto pb-0.5 lg:flex-col lg:gap-1 lg:overflow-visible lg:pb-0" :aria-label="t('settingsNav')">
               <button
                 v-for="section in sections"
                 :key="section.id"
@@ -573,7 +593,7 @@ onBeforeUnmount(() => {
           <div class="mx-auto w-full max-w-3xl p-4 sm:p-6 lg:p-8">
             <header class="mb-6 space-y-1.5">
               <p class="text-[11px] font-semibold tracking-[0.18em] text-primary uppercase">
-                设置 / {{ activeMeta.label }}
+                {{ t('settingsBreadcrumb', { section: activeMeta.label }) }}
               </p>
               <h1 class="text-xl font-semibold tracking-tight sm:text-2xl">
                 {{ activeMeta.heading }}
@@ -587,16 +607,16 @@ onBeforeUnmount(() => {
               <section class="rounded-2xl border border-border bg-card/60 p-4 shadow-sm sm:p-5">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                   <div class="min-w-0">
-                    <h2 class="text-sm font-semibold">模型下载列表</h2>
+                    <h2 class="text-sm font-semibold">{{ t('modelListHeading') }}</h2>
                     <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      加载顺序：浏览器缓存 → 站点本地模型 → 远程源。勾选模型卡片可批量下载、删除或收藏；收藏与缓存都保存在当前浏览器中。
+                      {{ t('modelListDescription') }}
                     </p>
                   </div>
                   <div class="flex shrink-0 flex-wrap items-center gap-2">
                     <Badge v-if="favoriteIds.length" variant="warning">
-                      已收藏 {{ favoriteIds.length }}
+                      {{ t('favoritesBadge', { count: favoriteIds.length }) }}
                     </Badge>
-                    <Badge variant="outline">按顺序自动探测</Badge>
+                    <Badge variant="outline">{{ t('autoProbeBadge') }}</Badge>
                   </div>
                 </div>
                 <div class="mt-4">
@@ -609,16 +629,16 @@ onBeforeUnmount(() => {
                             class="size-3.5 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
                             :checked="allChecked"
                             :indeterminate.prop="someChecked"
-                            aria-label="全选模型"
+                            :aria-label="t('selectAllModels')"
                             @change="toggleSelectAll"
                           />
-                          全选
+                          {{ t('selectAll') }}
                         </label>
                         <span class="text-[11px] tabular text-muted-foreground">
                           {{
                             checkedIds.length
-                              ? `已选 ${checkedIds.length} / ${MODELS.length}`
-                              : `共 ${MODELS.length} 个`
+                              ? t('selectedCount', { selected: checkedIds.length, total: MODELS.length })
+                              : t('totalCount', { count: MODELS.length })
                           }}
                         </span>
                       </div>
@@ -631,7 +651,7 @@ onBeforeUnmount(() => {
                         >
                           <LoaderCircle v-if="batchDownloading" class="size-3.5 animate-spin" />
                           <Download v-else class="size-3.5" />
-                          批量下载
+                          {{ t('batchDownload') }}
                         </Button>
                         <Button
                           variant="outline"
@@ -641,7 +661,7 @@ onBeforeUnmount(() => {
                           @click="handleBatchDelete"
                         >
                           <Trash class="size-3.5" />
-                          批量删除
+                          {{ t('batchDelete') }}
                         </Button>
                         <Button
                           variant="outline"
@@ -654,7 +674,7 @@ onBeforeUnmount(() => {
                             :class="allCheckedFavorite ? 'text-warning' : undefined"
                             :fill="allCheckedFavorite ? 'currentColor' : 'none'"
                           />
-                          {{ allCheckedFavorite ? '取消收藏' : '批量收藏' }}
+                          {{ allCheckedFavorite ? t('unfavorite') : t('batchFavorite') }}
                         </Button>
                       </div>
                     </div>
@@ -670,17 +690,17 @@ onBeforeUnmount(() => {
                             type="checkbox"
                             class="mt-0.5 size-3.5 shrink-0 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
                             :checked="isChecked(model.id)"
-                            :aria-label="`选择 ${model.label}`"
+                            :aria-label="t('selectModelAria', { label: model.label })"
                             @change="toggleChecked(model.id)"
                           />
                           <div class="min-w-0 flex-1">
                             <span class="flex flex-wrap items-center gap-1.5">
                               <span class="text-xs font-medium text-foreground">{{ model.label }}</span>
-                              <Badge v-if="model.id === selectedModelId" variant="success">当前选中</Badge>
+                              <Badge v-if="model.id === selectedModelId" variant="success">{{ t('currentSelected') }}</Badge>
                               <Badge :variant="taskBadge(model).variant">{{ taskBadge(model).text }}</Badge>
                             </span>
                             <span class="mt-1 block text-[11px] leading-relaxed text-muted-foreground">
-                              {{ model.description }}
+                              {{ model.id === 'lama-512-fp16' ? t('modelDescFp16') : t('modelDescInt8') }}
                             </span>
                           </div>
                           <button
@@ -692,8 +712,12 @@ onBeforeUnmount(() => {
                                 : 'text-muted-foreground hover:text-foreground'
                             "
                             :aria-pressed="isFavorite(model.id)"
-                            :aria-label="isFavorite(model.id) ? `取消收藏 ${model.label}` : `收藏 ${model.label}`"
-                            :title="isFavorite(model.id) ? '取消收藏' : '收藏'"
+                            :aria-label="
+                              isFavorite(model.id)
+                                ? t('toastFavoriteRemoved', { label: model.label })
+                                : t('toastFavoriteAdded', { label: model.label })
+                            "
+                            :title="isFavorite(model.id) ? t('unfavorite') : t('favorite')"
                             @click="toggleFavorite(model)"
                           >
                             <Star
@@ -707,7 +731,7 @@ onBeforeUnmount(() => {
                           v-if="modelTasks[model.id].status === 'downloading'"
                           class="mt-2.5 space-y-1"
                           role="progressbar"
-                          :aria-label="`${model.label} 下载进度`"
+                          :aria-label="t('downloadProgressAria', { label: model.label })"
                           aria-valuemin="0"
                           aria-valuemax="100"
                           :aria-valuenow="progressPercent(modelTasks[model.id])"
@@ -734,7 +758,7 @@ onBeforeUnmount(() => {
                           v-else-if="modelTasks[model.id].cached"
                           class="mt-2 text-[11px] text-muted-foreground"
                         >
-                          本地已缓存 · {{ formatBytes(modelTasks[model.id].bytes) }}
+                          {{ t('cachedLocally', { size: formatBytes(modelTasks[model.id].bytes) }) }}
                         </p>
                       </li>
                     </ul>
@@ -754,13 +778,17 @@ onBeforeUnmount(() => {
                     </span>
                     <div class="min-w-0 space-y-1">
                       <div class="flex flex-wrap items-center gap-2">
-                        <h2 class="text-sm font-semibold">浏览器模型缓存</h2>
+                        <h2 class="text-sm font-semibold">{{ t('cacheHeading') }}</h2>
                         <Badge :variant="cachedModels.length ? 'success' : 'outline'">
-                          {{ cachedModels.length ? `已缓存 ${cachedModels.length} 个` : '未缓存' }}
+                          {{
+                            cachedModels.length
+                              ? t('cacheBadgeCount', { count: cachedModels.length })
+                              : t('cacheBadgeEmpty')
+                          }}
                         </Badge>
                       </div>
                       <p class="text-xs leading-relaxed text-muted-foreground">
-                        缓存保存在当前浏览器的 Cache Storage 中；刷新页面或下次打开编辑器时可直接复用，无需重复下载。
+                        {{ t('cacheDescription') }}
                       </p>
                     </div>
                   </div>
@@ -777,7 +805,7 @@ onBeforeUnmount(() => {
                     @click="handleClearCache"
                   >
                     <Trash class="size-3.5" />
-                    清除模型缓存
+                    {{ t('clearModelCache') }}
                   </Button>
                   <Button
                     variant="outline"
@@ -788,33 +816,33 @@ onBeforeUnmount(() => {
                     <RefreshCw
                       :class="cn('size-3.5', selectedTask.status === 'downloading' && 'animate-spin')"
                     />
-                    按当前来源重新加载
+                    {{ t('reloadFromSource') }}
                   </Button>
                 </div>
 
                 <p class="mt-3 rounded-lg bg-muted/40 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
                   {{
                     cachedModels.length
-                      ? `已缓存 ${cachedModels.length} 个模型，共 ${cacheBytes}。清除后不会立刻卸载编辑器内存中的模型，下次打开或刷新时会重新获取。`
-                      : '当前没有可清除的浏览器缓存。可在上方模型下载列表点击“下载”缓存模型。'
+                      ? t('cacheSummary', { count: cachedModels.length, size: cacheBytes })
+                      : t('cacheEmpty')
                   }}
                 </p>
               </section>
 
               <section class="rounded-2xl border border-border/80 bg-card/40 p-4 sm:p-5">
-                <h2 class="text-sm font-semibold">什么时候会占用空间</h2>
+                <h2 class="text-sm font-semibold">{{ t('spaceHeading') }}</h2>
                 <ul class="mt-3 space-y-2.5">
                   <li class="flex items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
                     <Check class="mt-0.5 size-3.5 shrink-0 text-primary" />
-                    <span>每个已下载的模型都会分别写入浏览器缓存，可在上方列表按模型删除。</span>
+                    <span>{{ t('spaceItem1') }}</span>
                   </li>
                   <li class="flex items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
                     <Check class="mt-0.5 size-3.5 shrink-0 text-primary" />
-                    <span>从本地上传的 .onnx 文件同样会尝试缓存，以便返回编辑器后继续使用。</span>
+                    <span>{{ t('spaceItem2') }}</span>
                   </li>
                   <li class="flex items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
                     <Check class="mt-0.5 size-3.5 shrink-0 text-primary" />
-                    <span>如果浏览器存储空间不足，缓存写入会静默跳过，不影响本次推理。</span>
+                    <span>{{ t('spaceItem3') }}</span>
                   </li>
                 </ul>
               </section>
@@ -838,7 +866,7 @@ onBeforeUnmount(() => {
                   <div class="flex items-center justify-between gap-3">
                     <span class="flex items-center gap-2 text-sm font-medium">
                       <Sun class="size-4 text-primary" />
-                      浅色模式
+                      {{ t('lightMode') }}
                     </span>
                     <span
                       v-if="theme === 'light'"
@@ -848,7 +876,7 @@ onBeforeUnmount(() => {
                     </span>
                   </div>
                   <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    默认外观。明亮背景与翠绿色强调色，适合日间和光线充足的环境。
+                    {{ t('lightModeDescription') }}
                   </p>
                   <div class="mt-4 grid grid-cols-4 gap-1.5" aria-hidden="true">
                     <span class="h-9 rounded-md border border-black/10 bg-[oklch(0.985_0.002_250)]" />
@@ -874,7 +902,7 @@ onBeforeUnmount(() => {
                   <div class="flex items-center justify-between gap-3">
                     <span class="flex items-center gap-2 text-sm font-medium">
                       <Moon class="size-4 text-primary" />
-                      黑夜模式
+                      {{ t('darkMode') }}
                     </span>
                     <span
                       v-if="theme === 'dark'"
@@ -884,7 +912,7 @@ onBeforeUnmount(() => {
                     </span>
                   </div>
                   <p class="mt-2 text-xs leading-relaxed text-muted-foreground">
-                    保留原有深色视觉样式。深灰背景与更亮的翠绿色强调色，适合夜间使用。
+                    {{ t('darkModeDescription') }}
                   </p>
                   <div class="mt-4 grid grid-cols-4 gap-1.5" aria-hidden="true">
                     <span class="h-9 rounded-md border border-white/10 bg-[oklch(0.155_0.008_260)]" />
@@ -903,23 +931,23 @@ onBeforeUnmount(() => {
                     <Palette class="size-4" />
                   </span>
                   <div class="space-y-1">
-                    <h2 class="text-sm font-semibold">主题偏好</h2>
+                    <h2 class="text-sm font-semibold">{{ t('themePreference') }}</h2>
                     <p class="text-xs leading-relaxed text-muted-foreground">
-                      当前选择会保存到当前浏览器的本地存储（<code class="rounded bg-muted px-1 py-0.5 text-[11px]">paintx.theme</code>），并在编辑器与设置页之间同步。也可以使用页面右上角的图标快速切换。
+                      {{ t('themePreferenceDescription') }}
                     </p>
                   </div>
                 </div>
                 <div class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/50 px-3.5 py-3">
                   <div>
-                    <p class="text-xs font-medium">当前主题</p>
+                    <p class="text-xs font-medium">{{ t('currentTheme') }}</p>
                     <p class="mt-0.5 text-[11px] text-muted-foreground">
-                      {{ theme === 'dark' ? '黑夜模式' : '浅色模式' }}
+                      {{ theme === 'dark' ? t('darkMode') : t('lightMode') }}
                     </p>
                   </div>
                   <Button variant="outline" size="sm" @click="toggleTheme">
                     <Sun v-if="theme === 'dark'" class="size-3.5" />
                     <Moon v-else class="size-3.5" />
-                    切换到{{ theme === 'dark' ? '浅色' : '黑夜' }}模式
+                    {{ theme === 'dark' ? t('themeToLight') : t('themeToDark') }}
                   </Button>
                 </div>
               </section>
