@@ -1,7 +1,6 @@
 import {
   MODEL_CACHE_NAME,
   MODEL_ID_STORAGE_KEY,
-  FAVORITE_MODEL_IDS_STORAGE_KEY,
   MODELS,
   DEFAULT_MODEL_ID,
   localModelUrl,
@@ -155,30 +154,6 @@ export function persistSelectedModelId(id: string): void {
     localStorage.setItem(MODEL_ID_STORAGE_KEY, id);
   } catch (error) {
     console.warn(t('warnSaveModelSelection'), error);
-  }
-}
-
-export function readFavoriteModelIds(): string[] {
-  try {
-    if (typeof localStorage === 'undefined') return [];
-    const raw = localStorage.getItem(FAVORITE_MODEL_IDS_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    const validIds = new Set(MODELS.map((model) => model.id));
-    return [...new Set(parsed.filter((id): id is string => typeof id === 'string' && validIds.has(id)))];
-  } catch (error) {
-    console.warn(t('warnReadFavorites'), error);
-    return [];
-  }
-}
-
-export function persistFavoriteModelIds(ids: string[]): void {
-  try {
-    if (typeof localStorage === 'undefined') return;
-    localStorage.setItem(FAVORITE_MODEL_IDS_STORAGE_KEY, JSON.stringify([...new Set(ids)]));
-  } catch (error) {
-    console.warn(t('warnSaveFavorites'), error);
   }
 }
 

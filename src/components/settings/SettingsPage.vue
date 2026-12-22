@@ -3,7 +3,9 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import {
   ArrowLeft,
   Check,
+  CircleCheck,
   CircleExclamationPoint,
+  Pin,
   Cpu,
   Database,
   Download,
@@ -13,9 +15,7 @@ import {
   Moon,
   Palette,
   RefreshCw,
-  Settings2,
   Sparkles,
-  Star,
   Sun,
   Trash,
 } from '@lucide/vue';
@@ -37,10 +37,10 @@ import {
   initialModelId,
   inspectCachedModel,
   loadModelBuffer,
-  persistFavoriteModelIds,
-  readFavoriteModelIds,
+  persistSelectedModelId,
 } from '@/lib/model';
 import { applyTheme, initTheme, theme, toggleTheme } from '@/lib/theme';
+import { navigate } from 'astro:transitions/client';
 
 type SectionId = 'model' | 'cache' | 'appearance' | 'about';
 
@@ -56,20 +56,20 @@ const sections = computed(
         icon: Cpu,
       },
       {
-        id: 'cache',
-        label: t('sectionCache'),
-        description: t('sectionCacheDescription'),
-        heading: t('sectionCache'),
-        intro: t('sectionCacheIntro'),
-        icon: HardDrive,
-      },
-      {
         id: 'appearance',
         label: t('sectionAppearance'),
         description: t('sectionAppearanceDescription'),
         heading: t('sectionAppearance'),
         intro: t('sectionAppearanceIntro'),
         icon: Palette,
+      },
+      {
+        id: 'cache',
+        label: t('sectionCache'),
+        description: t('sectionCacheDescription'),
+        heading: t('sectionCache'),
+        intro: t('sectionCacheIntro'),
+        icon: HardDrive,
       },
       {
         id: 'about',
@@ -117,15 +117,6 @@ const modelTasks = reactive<Record<string, ModelTask>>(
 const selectedModelId = ref(initialModelId());
 const selectedModel = computed(() => getModelById(selectedModelId.value));
 const selectedTask = computed(() => modelTasks[selectedModel.value.id]);
-
-const favoriteIds = ref<string[]>(readFavoriteModelIds());
-const favoriteSet = computed(() => new Set(favoriteIds.value));
-const sortedModels = computed(() => {
-  const favorites = favoriteSet.value;
-  return [...MODELS].sort(
-    (a, b) => Number(favorites.has(b.id)) - Number(favorites.has(a.id)),
-  );
-});
 
 const cachedModels = computed(() =>
   MODELS.filter((model) => modelTasks[model.id].cached),
@@ -186,37 +177,20 @@ function progressPercent(task: ModelTask): number {
   return Math.min(100, Math.round((task.loaded / task.total) * 100));
 }
 
-function taskBadge(model: ModelDescriptor) {
-  const task = modelTasks[model.id];
-  if (task.status === 'downloading') {
-    return { text: t('taskDownloading', { percent: progressPercent(task) }), variant: 'warning' as const };
-  }
-  if (task.status === 'error') {
-    return { text: t('taskDownloadFailed'), variant: 'destructive' as const };
-  }
-  if (task.cached) {
-    return { text: t('taskDownloaded'), variant: 'success' as const };
-  }
-  return { text: t('taskNotDownloaded'), variant: 'outline' as const };
+function handleSetDefaultModel(model: ModelDescriptor) {
+  if (selectedModelId.value === model.id) return;
+  selectedModelId.value = model.id;
+  persistSelectedModelId(model.id);
+  showToast(t('toastDefaultModelSet', { label: model.label }), 'success');
 }
 
-function isFavorite(id: string): boolean {
-  return favoriteSet.value.has(id);
-}
-
-function toggleFavorite(model: ModelDescriptor) {
-  const currentlyFavorite = isFavorite(model.id);
-  const next = currentlyFavorite
-    ? favoriteIds.value.filter((id) => id !== model.id)
-    : [...favoriteIds.value, model.id];
-  favoriteIds.value = next;
-  persistFavoriteModelIds(next);
-  showToast(
-    currentlyFavorite
-      ? t('toastFavoriteRemoved', { label: model.label })
-      : t('toastFavoriteAdded', { label: model.label }),
-    'info',
-  );
+function handleModelCardSelect(model: ModelDescriptor) {
+  if (modelTasks[model.id].status === 'downloading') return;
+  if (selectedModelId.value !== model.id) {
+    selectedModelId.value = model.id;
+    persistSelectedModelId(model.id);
+  }
+  navigate('/');
 }
 
 async function handleDownloadModel(
@@ -404,16 +378,11 @@ onBeforeUnmount(() => {
               <span class="truncate text-sm font-semibold tracking-tight">PaintX</span>
               <Badge variant="outline" class="hidden sm:inline-flex">Web</Badge>
             </div>
-            <p class="hidden truncate text-[11px] text-muted-foreground sm:block">
+            <p class="hidden truncate text-[13px] text-muted-foreground sm:block">
               {{ t('appSubtitle') }}
             </p>
           </div>
         </a>
-        <span class="hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
-        <span class="hidden items-center gap-1.5 text-xs font-medium text-muted-foreground sm:inline-flex">
-          <Settings2 class="size-3.5" />
-          {{ t('settingsTitle') }}
-        </span>
       </div>
 
       <div class="flex shrink-0 items-center gap-2">
@@ -430,7 +399,7 @@ onBeforeUnmount(() => {
 
         <a
           href="/"
-          :class="cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5')"
+          :class="cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5 text-[12px]')"
           :aria-label="t('backToEditor')"
         >
           <ArrowLeft class="size-4" />
@@ -443,7 +412,7 @@ onBeforeUnmount(() => {
     <div class="relative z-10 min-h-0 flex-1">
       <div class="mx-auto flex h-full w-full max-w-6xl flex-col lg:flex-row">
         <aside
-          class="shrink-0 border-b border-border/80 bg-card/40 lg:flex lg:h-full lg:w-64 lg:flex-col lg:border-r lg:border-b-0"
+          class="shrink-0 border-b border-border/80 bg-white lg:flex lg:h-full lg:w-64 lg:flex-col lg:border-r lg:border-b-0"
         >
           <div class="flex min-w-0 flex-col gap-3 p-3 sm:p-4 lg:flex-1 lg:gap-5 lg:p-5">
             <div class="hidden min-w-0 lg:block">
@@ -461,7 +430,7 @@ onBeforeUnmount(() => {
                 :aria-current="activeSection === section.id ? 'page' : undefined"
                 :class="
                   cn(
-                    'group flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none lg:w-full lg:gap-3',
+                    'group flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[14px] transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none lg:w-full lg:gap-3',
                     activeSection === section.id
                       ? 'bg-primary/10 text-foreground ring-1 ring-primary/25'
                       : 'text-muted-foreground hover:bg-accent hover:text-foreground',
@@ -474,7 +443,7 @@ onBeforeUnmount(() => {
                   class="size-4 shrink-0"
                   :class="activeSection === section.id ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground'"
                 />
-                <span class="text-sm font-medium whitespace-nowrap lg:hidden">{{ section.label }}</span>
+                <span class="text-[14px] font-medium whitespace-nowrap lg:hidden">{{ section.label }}</span>
                 <span class="hidden min-w-0 flex-col lg:flex">
                   <span class="font-medium">{{ section.label }}</span>
                   <span class="truncate text-[11px] text-muted-foreground">{{ section.description }}</span>
@@ -487,7 +456,7 @@ onBeforeUnmount(() => {
         <main class="min-h-0 min-w-0 flex-1 overflow-y-auto">
           <div class="mx-auto w-full max-w-3xl p-4 sm:p-6 lg:p-8">
             <header class="mb-6 space-y-1.5">
-              <h1 class="text-xl font-semibold tracking-tight sm:text-2xl">
+              <h1 class="text-lg font-semibold tracking-tight sm:text-xl">
                 {{ activeMeta.heading }}
               </h1>
               <p class="max-w-2xl text-sm leading-relaxed text-muted-foreground">
@@ -495,138 +464,124 @@ onBeforeUnmount(() => {
               </p>
             </header>
 
-            <div v-if="activeSection === 'model'" class="space-y-6">
-              <section class="rounded-2xl border border-border bg-card/60 p-4 shadow-sm sm:p-5">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                  <div class="min-w-0">
-                    <h2 class="text-sm font-semibold">{{ t('modelListHeading') }}</h2>
-                  </div>
-                  <div class="flex shrink-0 flex-wrap items-center gap-2">
-                    <Badge v-if="favoriteIds.length" variant="warning">
-                      {{ t('favoritesBadge', { count: favoriteIds.length }) }}
-                    </Badge>
-                    <Badge variant="outline">{{ t('autoProbeBadge') }}</Badge>
-                  </div>
-                </div>
-                <div class="mt-4">
-                  <div class="min-w-0 space-y-3">
-                    <ul class="space-y-2.5">
-                      <li
-                        v-for="model in sortedModels"
-                        :key="model.id"
-                        class="rounded-xl border border-border/70 bg-background/60 p-3 transition hover:border-border"
-                      >
-                        <div class="flex items-start gap-2.5">
-                          <div class="min-w-0 flex-1">
-                            <span class="flex flex-wrap items-center gap-1.5">
-                              <span class="text-xs font-medium text-foreground">{{ model.label }}</span>
-                              <Badge v-if="model.id === selectedModelId" variant="success">{{ t('currentSelected') }}</Badge>
-                              <Badge :variant="taskBadge(model).variant">{{ taskBadge(model).text }}</Badge>
-                            </span>
-                            <span class="mt-1 block text-[11px] leading-relaxed text-muted-foreground">
-                              {{ model.id === 'lama-512-fp16' ? t('modelDescFp16') : t('modelDescInt8') }}
-                            </span>
-                          </div>
-                          <div class="flex shrink-0 items-center gap-0.5">
-                            <button
-                              type="button"
-                              class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
-                              :disabled="modelTasks[model.id].status === 'downloading'"
-                              :title="
-                                modelTasks[model.id].cached
-                                  ? t('reloadFromSource')
-                                  : t('modelDownload', { label: model.label })
-                              "
-                              :aria-label="
-                                modelTasks[model.id].cached
-                                  ? t('reloadFromSource')
-                                  : t('modelDownload', { label: model.label })
-                              "
-                              @click="handleCardDownload(model)"
-                            >
-                              <LoaderCircle
-                                v-if="modelTasks[model.id].status === 'downloading'"
-                                class="size-3.5 animate-spin"
-                              />
-                              <RefreshCw v-else-if="modelTasks[model.id].cached" class="size-3.5" />
-                              <Download v-else class="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
-                              :disabled="
-                                !modelTasks[model.id].cached ||
-                                modelTasks[model.id].status === 'downloading'
-                              "
-                              :title="t('modelDelete', { label: model.label })"
-                              :aria-label="t('modelDelete', { label: model.label })"
-                              @click="handleDeleteModel(model)"
-                            >
-                              <Trash class="size-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              class="inline-flex size-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-                              :class="
-                                isFavorite(model.id)
-                                  ? 'text-warning'
-                                  : 'text-muted-foreground hover:text-foreground'
-                              "
-                              :aria-pressed="isFavorite(model.id)"
-                              :aria-label="
-                                isFavorite(model.id)
-                                  ? t('toastFavoriteRemoved', { label: model.label })
-                                  : t('toastFavoriteAdded', { label: model.label })
-                              "
-                              :title="isFavorite(model.id) ? t('unfavorite') : t('favorite')"
-                              @click="toggleFavorite(model)"
-                            >
-                              <Star
-                                class="size-3.5"
-                                :fill="isFavorite(model.id) ? 'currentColor' : 'none'"
-                              />
-                            </button>
-                          </div>
-                        </div>
-
+            <div v-if="activeSection === 'model'">
+              <ul class="space-y-2.5">
+                <li
+                  v-for="model in MODELS"
+                  :key="model.id"
+                  class="flex cursor-pointer items-center gap-2.5 rounded-xl border bg-[#fff] p-3 transition"
+                  :class="
+                    model.id === selectedModelId
+                      ? 'border-primary/60 ring-1 ring-primary/30'
+                      : 'border-border/70 hover:border-border'
+                  "
+                  @click="handleModelCardSelect(model)"
+                >
+                  <div class="min-w-0 flex-1">
+                    <span class="block text-xs font-medium text-foreground">{{ model.label }}</span>
+                    <span class="mt-1 block text-[13px] leading-relaxed text-muted-foreground">
+                      {{ model.id === 'lama-512-fp16' ? t('modelDescFp16') : t('modelDescInt8') }}
+                    </span>
+                    <div
+                      v-if="modelTasks[model.id].status === 'downloading'"
+                      class="mt-2.5 space-y-1"
+                      role="progressbar"
+                      :aria-label="t('downloadProgressAria', { label: model.label })"
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      :aria-valuenow="progressPercent(modelTasks[model.id])"
+                    >
+                      <div class="flex items-center justify-between gap-2 text-[13px] text-muted-foreground">
+                        <span class="tabular">
+                          {{ formatBytes(modelTasks[model.id].loaded) }} /
+                          {{ formatBytes(modelTasks[model.id].total) }}
+                        </span>
+                        <span class="font-medium tabular text-foreground">
+                          {{ progressPercent(modelTasks[model.id]) }}%
+                        </span>
+                      </div>
+                      <div class="h-1.5 overflow-hidden rounded-full bg-muted">
                         <div
-                          v-if="modelTasks[model.id].status === 'downloading'"
-                          class="mt-2.5 space-y-1"
-                          role="progressbar"
-                          :aria-label="t('downloadProgressAria', { label: model.label })"
-                          aria-valuemin="0"
-                          aria-valuemax="100"
-                          :aria-valuenow="progressPercent(modelTasks[model.id])"
-                        >
-                          <div class="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                            <span class="tabular">
-                              {{ formatBytes(modelTasks[model.id].loaded) }} /
-                              {{ formatBytes(modelTasks[model.id].total) }}
-                            </span>
-                            <span class="font-medium tabular text-foreground">
-                              {{ progressPercent(modelTasks[model.id]) }}%
-                            </span>
-                          </div>
-                          <div class="h-1.5 overflow-hidden rounded-full bg-muted">
-                            <div
-                              class="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
-                              :style="{
-                                width: `${Math.max(2, progressPercent(modelTasks[model.id]))}%`,
-                              }"
-                            />
-                          </div>
-                        </div>
-                        <p
-                          v-else-if="modelTasks[model.id].cached"
-                          class="mt-2 text-[11px] text-muted-foreground"
-                        >
-                          {{ t('cachedLocally', { size: formatBytes(modelTasks[model.id].bytes) }) }}
-                        </p>
-                      </li>
-                    </ul>
+                          class="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
+                          :style="{
+                            width: `${Math.max(2, progressPercent(modelTasks[model.id]))}%`,
+                          }"
+                        />
+                      </div>
+                    </div>
+                    <p v-else class="mt-2 text-[13px] text-muted-foreground">
+                      {{
+                        formatBytes(
+                          modelTasks[model.id].cached
+                            ? modelTasks[model.id].bytes
+                            : model.expectedBytes,
+                        )
+                      }}
+                    </p>
                   </div>
-                </div>
-              </section>
+                  <CircleCheck
+                    v-if="modelTasks[model.id].cached"
+                    class="size-4 shrink-0 text-success"
+                    aria-hidden="true"
+                  />
+                  <div class="flex shrink-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                      :disabled="modelTasks[model.id].status === 'downloading'"
+                      :title="
+                        modelTasks[model.id].cached
+                          ? t('reloadFromSource')
+                          : t('modelDownload', { label: model.label })
+                      "
+                      :aria-label="
+                        modelTasks[model.id].cached
+                          ? t('reloadFromSource')
+                          : t('modelDownload', { label: model.label })
+                      "
+                      @click.stop="handleCardDownload(model)"
+                    >
+                      <LoaderCircle
+                        v-if="modelTasks[model.id].status === 'downloading'"
+                        class="size-3.5 animate-spin"
+                      />
+                      <RefreshCw v-else-if="modelTasks[model.id].cached" class="size-3.5" />
+                      <Download v-else class="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                      :disabled="
+                        !modelTasks[model.id].cached ||
+                        modelTasks[model.id].status === 'downloading'
+                      "
+                      :title="t('modelDelete', { label: model.label })"
+                      :aria-label="t('modelDelete', { label: model.label })"
+                      @click.stop="handleDeleteModel(model)"
+                    >
+                      <Trash class="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      class="inline-flex size-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                      :class="
+                        model.id === selectedModelId
+                          ? 'text-primary'
+                          : 'text-muted-foreground hover:text-foreground'
+                      "
+                      :aria-pressed="model.id === selectedModelId"
+                      :aria-label="t('setDefaultModel', { label: model.label })"
+                      :title="t('setDefaultModel', { label: model.label })"
+                      @click.stop="handleSetDefaultModel(model)"
+                    >
+                      <Pin
+                        class="size-3.5"
+                        :fill="model.id === selectedModelId ? 'currentColor' : 'none'"
+                      />
+                    </button>
+                  </div>
+                </li>
+              </ul>
             </div>
 
             <div v-else-if="activeSection === 'cache'" class="space-y-6">
@@ -654,7 +609,7 @@ onBeforeUnmount(() => {
                       </p>
                     </div>
                   </div>
-                  <span class="shrink-0 rounded-full border border-border px-2 py-0.5 text-[11px] tabular text-muted-foreground">
+                  <span class="shrink-0 rounded-full border border-border px-2 py-0.5 text-[13px] tabular text-muted-foreground">
                     {{ cachedModels.length ? cacheBytes : '0 B' }}
                   </span>
                 </div>
@@ -802,7 +757,7 @@ onBeforeUnmount(() => {
                 <div class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/50 px-3.5 py-3">
                   <div>
                     <p class="text-xs font-medium">{{ t('currentTheme') }}</p>
-                    <p class="mt-0.5 text-[11px] text-muted-foreground">
+                    <p class="mt-0.5 text-[13px] text-muted-foreground">
                       {{ theme === 'dark' ? t('darkMode') : t('lightMode') }}
                     </p>
                   </div>
