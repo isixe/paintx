@@ -21,7 +21,6 @@ import {
   Settings2,
   Sparkles,
   Sun,
-  Trash,
   Undo2,
   CloudUpload,
   ZoomIn,
@@ -115,21 +114,6 @@ type ModelLoader = (
 const acceptAttr = ACCEPTED_IMAGE_TYPES.join(',');
 const modelProgressRatio = ref(0);
 const viewingOriginal = computed(() => showOriginal.value && Boolean(resultBitmap.value && source.value));
-const processDisabled = computed(
-  () =>
-    !source.value ||
-    processing.value ||
-    viewingOriginal.value ||
-    modelStatus.state !== 'ready',
-);
-const processLabel = computed(() => {
-  if (processing.value) {
-    return stage.value === 'inference' ? t('processInpainting') : t('processPreparing');
-  }
-  if (viewingOriginal.value) return t('processViewingOriginal');
-  if (modelStatus.state === 'loading') return t('processModelLoading');
-  return t('processStart');
-});
 const stageImage = computed<ImageBitmap | null>(() => {
   if (viewingOriginal.value && source.value) return source.value.bitmap;
   return displayImage.value;
@@ -564,22 +548,6 @@ onBeforeUnmount(() => {
             {{ t('appSubtitle') }}
           </p>
         </div>
-        <div v-if="source" class="ml-2 flex shrink-0 items-center gap-2">
-          <Button size="sm" :disabled="processDisabled" @click="handleProcess">
-            <LoaderCircle v-if="processing" class="size-4 animate-spin" />
-            <Sparkles v-else class="size-4" />
-            <span class="hidden sm:inline">{{ processLabel }}</span>
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            :disabled="!hasMask || processing"
-            @click="clearMask"
-          >
-            <Trash class="size-3.5" />
-            <span class="hidden sm:inline">{{ t('clearMask') }}</span>
-          </Button>
-        </div>
       </div>
 
       <div class="flex shrink-0 items-center gap-2">
@@ -770,7 +738,6 @@ onBeforeUnmount(() => {
         class="hidden w-[21.5rem] shrink-0 border-l border-border/80 bg-card/30 lg:block"
       >
         <SidePanel
-          v-model:brush-size="brushSize"
           v-model:feather="featherPx"
           v-model:output-format="outputFormat"
           v-model:quality="quality"
@@ -786,8 +753,10 @@ onBeforeUnmount(() => {
           :model-progress="modelProgressRatio"
           :model-progress-label="modelProgress.label"
           :last-inference-ms="lastInferenceMs"
+          @process="handleProcess"
           @export-result="exportResult"
           @retry-model="handleReloadModel"
+          @clear-mask="clearMask"
           @select-model="handleSelectModel"
         />
       </aside>
@@ -797,7 +766,6 @@ onBeforeUnmount(() => {
         class="h-[44dvh] shrink-0 border-t border-border/80 bg-card/30 lg:hidden"
       >
         <SidePanel
-          v-model:brush-size="brushSize"
           v-model:feather="featherPx"
           v-model:output-format="outputFormat"
           v-model:quality="quality"
@@ -813,8 +781,10 @@ onBeforeUnmount(() => {
           :model-progress="modelProgressRatio"
           :model-progress-label="modelProgress.label"
           :last-inference-ms="lastInferenceMs"
+          @process="handleProcess"
           @export-result="exportResult"
           @retry-model="handleReloadModel"
+          @clear-mask="clearMask"
           @select-model="handleSelectModel"
         />
       </div>

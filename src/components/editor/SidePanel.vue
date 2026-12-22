@@ -4,8 +4,10 @@ import { computed } from 'vue';
 import {
   CircleExclamationPoint,
   Download,
+  LoaderCircle,
+  Sparkles,
+  Trash,
 } from '@lucide/vue';
-import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import Select from '@/components/ui/Select.vue';
 import Slider from '@/components/ui/Slider.vue';
@@ -29,12 +31,13 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+  process: [];
   exportResult: [];
   selectModel: [id: string];
   retryModel: [];
+  clearMask: [];
 }>();
 
-const brushSize = defineModel<number>('brushSize', { required: true });
 const feather = defineModel<number>('feather', { required: true });
 const outputFormat = defineModel<string>('outputFormat', { required: true });
 const quality = defineModel<number>('quality', { required: true });
@@ -51,17 +54,21 @@ const modelDescription = computed(() =>
   currentModel.value.id === 'lama-512-fp16' ? t('modelDescFp16') : t('modelDescInt8'),
 );
 
-const badge = computed(() => {
-  switch (props.modelState) {
-    case 'ready':
-      return { text: t('badgeReady'), variant: 'success' as const };
-    case 'loading':
-      return { text: t('badgeLoading'), variant: 'warning' as const };
-    case 'error':
-      return { text: t('badgeError'), variant: 'destructive' as const };
-    default:
-      return { text: t('badgeIdle'), variant: 'outline' as const };
+const processDisabled = computed(
+  () =>
+    !props.hasSource ||
+    props.processing ||
+    props.viewingOriginal ||
+    props.modelState !== 'ready',
+);
+
+const processLabel = computed(() => {
+  if (props.processing) {
+    return props.stage === 'inference' ? t('processInpainting') : t('processPreparing');
   }
+  if (props.viewingOriginal) return t('processViewingOriginal');
+  if (props.modelState === 'loading') return t('processModelLoading');
+  return t('processStart');
 });
 
 const hint = computed(() => {
@@ -83,15 +90,29 @@ function onFormatChange(value: string) {
 
 <template>
   <div class="flex h-full flex-col bg-card/30">
+    <div class="flex shrink-0 flex-col gap-2 border-b border-border/70 bg-card/40 p-3">
+      <Button
+        class="w-full"
+        :disabled="processDisabled"
+        @click="emit('process')"
+      >
+        <LoaderCircle v-if="props.processing" class="size-4 animate-spin" />
+        <Sparkles v-else class="size-4" />
+        <span class="truncate">{{ processLabel }}</span>
+      </Button>
+      <Button
+        variant="outline"
+        class="w-full"
+        :disabled="!props.hasMask || props.processing"
+        @click="emit('clearMask')"
+      >
+        <Trash class="size-3.5" />
+        {{ t('clearMask') }}
+      </Button>
+    </div>
+
     <div class="flex-1 space-y-6 overflow-y-auto p-4">
       <section class="space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
-            {{ t('sideRepair') }}
-          </h2>
-          <Badge :variant="badge.variant">{{ badge.text }}</Badge>
-        </div>
-
         <div class="space-y-1.5">
           <span class="text-xs text-muted-foreground">{{ t('sideModel') }}</span>
           <Select
@@ -150,21 +171,7 @@ function onFormatChange(value: string) {
         </div>
       </section>
 
-      <div class="h-px bg-border"></div>
-
       <section class="space-y-4">
-        <h2 class="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
-          {{ t('sideMaskBrush') }}
-        </h2>
-
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between text-sm">
-            <span class="text-muted-foreground">{{ t('sideBrushSize') }}</span>
-            <span class="tabular text-xs text-foreground/80">{{ brushSize }} px</span>
-          </div>
-          <Slider v-model="brushSize" :min="4" :max="240" :step="1" />
-        </div>
-
         <div class="space-y-1.5">
           <div class="flex items-center justify-between text-sm">
             <span class="text-muted-foreground">{{ t('sideFeather') }}</span>
@@ -176,13 +183,7 @@ function onFormatChange(value: string) {
         </div>
       </section>
 
-      <div class="h-px bg-border"></div>
-
       <section class="space-y-3">
-        <h2 class="text-[11px] font-semibold tracking-[0.16em] text-muted-foreground uppercase">
-          {{ t('sideExport') }}
-        </h2>
-
         <div class="space-y-3">
           <div class="space-y-1.5">
             <span class="text-xs text-muted-foreground">{{ t('sideFormat') }}</span>
