@@ -6,13 +6,16 @@ import {
   CircleExclamationPoint,
   Cpu,
   Database,
+  Download,
   HardDrive,
   Info,
+  LoaderCircle,
   Moon,
   Palette,
   RefreshCw,
   Settings2,
   Sparkles,
+  Star,
   Sun,
   Trash,
 } from '@lucide/vue';
@@ -21,22 +24,22 @@ import Button from '@/components/ui/Button.vue';
 import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
 import { buttonVariants } from '@/components/ui/button-variants';
 import {
-  MODEL_EXPECTED_BYTES,
+  MODELS,
   getModelById,
+  type ModelDescriptor,
 } from '@/lib/config';
 import { cn } from '@/lib/cn';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
 import { formatBytes } from '@/lib/image';
-import { Inpainter } from '@/lib/inpainter';
 import {
   clearCachedModel,
   initialModelId,
   inspectCachedModel,
   loadModelBuffer,
-  type CachedModelInfo,
+  persistFavoriteModelIds,
+  readFavoriteModelIds,
 } from '@/lib/model';
 import { applyTheme, initTheme, theme, toggleTheme } from '@/lib/theme';
-import type { ModelStatus } from '@/lib/types';
 
 type SectionId = 'model' | 'cache' | 'appearance' | 'about';
 
@@ -70,7 +73,7 @@ const sections = [
     label: '关于',
     description: '隐私与推理说明',
     heading: '关于',
-    intro: 'Moonshine 是一个完全在浏览器本地运行的图片水印擦除与蒙版修复工具。',
+    intro: 'PaintX 是一个完全在浏览器本地运行的图片水印擦除与蒙版修复工具。',
     icon: Info,
   },
 ] as const;
@@ -80,32 +83,70 @@ const activeMeta = computed(
   () => sections.find((section) => section.id === activeSection.value) ?? sections[0],
 );
 
-const modelStatus = reactive<ModelStatus>({
-  state: 'idle',
-  source: null,
-  bytes: 0,
-  error: null,
-  cached: false,
-});
+type DownloadState = 'idle' | 'downloading' | 'done' | 'error';
+
+interface ModelTask {
+  status: DownloadState;
+  loaded: number;
+  total: number;
+  error: string | null;
+  source: string | null;
+  cached: boolean;
+  bytes: number;
+}
+
+function createTask(model: ModelDescriptor): ModelTask {
+  return {
+    status: 'idle',
+    loaded: 0,
+    total: model.expectedBytes,
+    error: null,
+    source: null,
+    cached: false,
+    bytes: 0,
+  };
+}
+
+const modelTasks = reactive<Record<string, ModelTask>>(
+  Object.fromEntries(MODELS.map((model) => [model.id, createTask(model)])),
+);
 const selectedModelId = ref(initialModelId());
 const selectedModel = computed(() => getModelById(selectedModelId.value));
+const selectedTask = computed(() => modelTasks[selectedModel.value.id]);
 
-const cacheInfo = ref<CachedModelInfo | null>(null);
+const favoriteIds = ref<string[]>(readFavoriteModelIds());
+const favoriteSet = computed(() => new Set(favoriteIds.value));
+const sortedModels = computed(() => {
+  const favorites = favoriteSet.value;
+  return [...MODELS].sort(
+    (a, b) => Number(favorites.has(b.id)) - Number(favorites.has(a.id)),
+  );
+});
+
+const cachedModels = computed(() =>
+  MODELS.filter((model) => modelTasks[model.id].cached),
+);
+const totalCachedBytes = computed(() =>
+  cachedModels.value.reduce((sum, model) => sum + modelTasks[model.id].bytes, 0),
+);
+const cacheBytes = computed(() => formatBytes(totalCachedBytes.value));
+const anyDownloading = computed(() =>
+  MODELS.some((model) => modelTasks[model.id].status === 'downloading'),
+);
+
+function sourceHost(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+}
 
 const toast = ref<{ message: string; kind: 'info' | 'success' | 'error' } | null>(null);
 const errorLog = ref<string | null>(null);
 let toastTimer = 0;
 
-let inpainter = new Inpainter();
-let modelPromise: Promise<void> | null = null;
-let modelAbort: AbortController | null = null;
-let modelToken = 0;
-
-type ModelLoader = (signal?: AbortSignal) => Promise<{ buffer: ArrayBuffer; source: string; cached: boolean }>;
-
-const loading = computed(() => modelStatus.state === 'loading');
-
-const cacheBytes = computed(() => formatBytes(cacheInfo.value?.bytes ?? MODEL_EXPECTED_BYTES));
+const downloadControllers = new Map<string, AbortController>();
 
 function showToast(message: string, kind: 'info' | 'success' | 'error' = 'info') {
   toast.value = { message, kind };
@@ -116,106 +157,224 @@ function showToast(message: string, kind: 'info' | 'success' | 'error' = 'info')
 }
 
 async function refreshCacheInfo() {
-  try {
-    cacheInfo.value = await inspectCachedModel(selectedModel.value);
-  } catch (error) {
-    console.warn('无法读取模型缓存信息', error);
-    cacheInfo.value = null;
-  }
-}
-
-async function runModelLoad(loader: ModelLoader): Promise<void> {
-  const token = ++modelToken;
-  modelAbort?.abort();
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  modelAbort = controller;
-
-  inpainter.dispose();
-  inpainter = new Inpainter();
-
-  modelStatus.state = 'loading';
-  modelStatus.error = null;
-  errorLog.value = null;
-  modelStatus.source = null;
-  modelStatus.bytes = 0;
-  modelStatus.cached = false;
-
-  try {
-    const result = await loader(controller?.signal);
-
-    if (token !== modelToken) return;
-
-    modelStatus.bytes = result.buffer.byteLength;
-    modelStatus.source = result.source;
-    modelStatus.cached = result.cached;
-    void refreshCacheInfo();
-
-    await inpainter.init(result.buffer);
-    if (token !== modelToken) return;
-
-    modelStatus.state = 'ready';
-  } catch (error) {
-    if (token !== modelToken) return;
-    modelStatus.state = 'error';
-    modelStatus.error = errorMessage(error);
-    errorLog.value = formatErrorLog(error, '模型加载失败');
-    throw error;
-  } finally {
-    if (token === modelToken) modelAbort = null;
-  }
-}
-
-function trackModelLoad(loader: ModelLoader): Promise<void> {
-  let promise: Promise<void>;
-  promise = runModelLoad(loader).finally(() => {
-    if (modelPromise === promise) modelPromise = null;
-  });
-  modelPromise = promise;
-  return promise;
-}
-
-function ensureModel(force = false): Promise<void> {
-  if (!force && modelStatus.state === 'ready' && inpainter.isReady) return Promise.resolve();
-  if (!force && modelPromise) return modelPromise;
-  return trackModelLoad((signal) =>
-    loadModelBuffer({ model: selectedModel.value, signal }),
+  await Promise.all(
+    MODELS.map(async (model) => {
+      const task = modelTasks[model.id];
+      if (task.status === 'downloading') return;
+      try {
+        const info = await inspectCachedModel(model);
+        if (task.status === 'downloading') return;
+        if (info) {
+          task.cached = true;
+          task.bytes = info.bytes;
+          task.loaded = info.bytes;
+          task.total = info.bytes;
+          task.error = null;
+          task.status = 'done';
+        } else {
+          task.cached = false;
+          task.bytes = 0;
+          task.loaded = 0;
+          task.total = model.expectedBytes;
+          if (task.status === 'done') task.status = 'idle';
+        }
+      } catch (error) {
+        console.warn('无法读取模型缓存信息', error);
+      }
+    }),
   );
 }
 
-async function handleReloadModel() {
-  if (loading.value) return;
-  try {
-    await ensureModel(true);
-    showToast('模型已重新加载并就绪', 'success');
-  } catch (error) {
-    showToast(`模型加载失败：${errorMessage(error)}`, 'error');
+function progressPercent(task: ModelTask): number {
+  if (!task.total) return 0;
+  return Math.min(100, Math.round((task.loaded / task.total) * 100));
+}
+
+function taskBadge(model: ModelDescriptor) {
+  const task = modelTasks[model.id];
+  if (task.status === 'downloading') {
+    return { text: `下载中 ${progressPercent(task)}%`, variant: 'warning' as const };
   }
+  if (task.status === 'error') {
+    return { text: '下载失败', variant: 'destructive' as const };
+  }
+  if (task.cached) {
+    return { text: '已下载', variant: 'success' as const };
+  }
+  return { text: '未下载', variant: 'outline' as const };
+}
+
+function isFavorite(id: string): boolean {
+  return favoriteSet.value.has(id);
+}
+
+function toggleFavorite(model: ModelDescriptor) {
+  const currentlyFavorite = isFavorite(model.id);
+  const next = currentlyFavorite
+    ? favoriteIds.value.filter((id) => id !== model.id)
+    : [...favoriteIds.value, model.id];
+  favoriteIds.value = next;
+  persistFavoriteModelIds(next);
+  showToast(
+    currentlyFavorite ? `已取消收藏 ${model.label}` : `已收藏 ${model.label}`,
+    'info',
+  );
+}
+
+async function handleDownloadModel(
+  model: ModelDescriptor,
+  options: { force?: boolean; notify?: boolean } = {},
+) {
+  const { force = false, notify = true } = options;
+  const task = modelTasks[model.id];
+  if (task.status === 'downloading') return;
+
+  if (task.cached && !force) {
+    if (notify) showToast(`${model.label} 已缓存，无需重复下载`, 'info');
+    return;
+  }
+
+  const controller = new AbortController();
+  downloadControllers.set(model.id, controller);
+
+  task.status = 'downloading';
+  task.loaded = 0;
+  task.total = model.expectedBytes;
+  task.error = null;
+  task.source = null;
+  errorLog.value = null;
+
+  if (force) {
+    try {
+      await clearCachedModel(model);
+    } catch (error) {
+      console.warn('无法清除旧模型缓存', error);
+    }
+    if (downloadControllers.get(model.id) !== controller) return;
+    task.cached = false;
+    task.bytes = 0;
+  }
+
+  try {
+    const result = await loadModelBuffer({
+      model,
+      signal: controller.signal,
+      onProgress: (loaded, total) => {
+        if (downloadControllers.get(model.id) !== controller) return;
+        task.loaded = loaded;
+        task.total = total || model.expectedBytes;
+      },
+    });
+    if (downloadControllers.get(model.id) !== controller) return;
+
+    if (result.cached) {
+      task.loaded = result.buffer.byteLength;
+      task.total = result.buffer.byteLength;
+      task.bytes = result.buffer.byteLength;
+      task.source = result.source;
+      task.cached = true;
+      task.status = 'done';
+      task.error = null;
+      if (notify) {
+        showToast(`已下载 ${model.label} · ${formatBytes(result.buffer.byteLength)}`, 'success');
+      }
+    } else {
+      task.status = 'error';
+      task.cached = false;
+      task.bytes = 0;
+      task.loaded = 0;
+      task.total = model.expectedBytes;
+      task.error = '浏览器缓存写入失败，模型未保存到本地';
+      if (notify) showToast(`${model.label} 缓存写入失败`, 'error');
+    }
+  } catch (error) {
+    if (downloadControllers.get(model.id) !== controller) return;
+    if (controller.signal.aborted) {
+      task.status = task.cached ? 'done' : 'idle';
+      task.loaded = task.cached ? task.bytes : 0;
+      task.total = task.cached ? task.bytes : model.expectedBytes;
+      return;
+    }
+    task.status = 'error';
+    task.error = errorMessage(error);
+    errorLog.value = formatErrorLog(error, `下载模型失败：${model.label}`);
+    if (notify) showToast(`模型下载失败：${task.error}`, 'error');
+  } finally {
+    if (downloadControllers.get(model.id) === controller) {
+      downloadControllers.delete(model.id);
+    }
+  }
+}
+
+async function handleDeleteModel(model: ModelDescriptor) {
+  const task = modelTasks[model.id];
+  if (task.status === 'downloading') return;
+  try {
+    await clearCachedModel(model);
+    Object.assign(task, {
+      status: 'idle',
+      loaded: 0,
+      total: model.expectedBytes,
+      error: null,
+      source: null,
+      cached: false,
+      bytes: 0,
+    });
+    showToast(`已删除 ${model.label} 的本地模型`, 'info');
+  } catch (error) {
+    errorLog.value = formatErrorLog(error, `删除模型缓存失败：${model.label}`);
+    showToast(`删除失败：${errorMessage(error)}`, 'error');
+  }
+}
+
+async function handleReloadModel() {
+  await handleDownloadModel(selectedModel.value, { force: true });
 }
 
 async function handleClearCache() {
-  if (loading.value) return;
-  try {
-    await clearCachedModel(selectedModel.value);
-    modelStatus.cached = false;
-    cacheInfo.value = null;
+  if (anyDownloading.value) return;
+  const targets = MODELS.filter((model) => modelTasks[model.id].cached);
+  if (!targets.length) return;
+
+  const results = await Promise.allSettled(targets.map((model) => clearCachedModel(model)));
+  let failed = 0;
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') {
+      failed += 1;
+      errorLog.value = formatErrorLog(result.reason, `清除模型缓存失败：${targets[index].label}`);
+      return;
+    }
+    const model = targets[index];
+    Object.assign(modelTasks[model.id], {
+      status: 'idle',
+      loaded: 0,
+      total: model.expectedBytes,
+      error: null,
+      source: null,
+      cached: false,
+      bytes: 0,
+    });
+  });
+
+  if (failed > 0) {
+    showToast(`有 ${failed} 个模型缓存清除失败`, 'error');
+  } else {
     showToast('已清除浏览器中的模型缓存', 'info');
-  } catch (error) {
-    errorLog.value = formatErrorLog(error, '清除模型缓存失败');
-    showToast(`清除缓存失败：${errorMessage(error)}`, 'error');
   }
 }
 
-onMounted(() => {
+onMounted(async () => {
   initTheme();
-  void refreshCacheInfo();
-  void ensureModel().catch(() => undefined);
+  await refreshCacheInfo();
+  if (!selectedTask.value.cached) {
+    void handleDownloadModel(selectedModel.value, { notify: false });
+  }
 });
 
 onBeforeUnmount(() => {
   window.clearTimeout(toastTimer);
-  modelAbort?.abort();
-  modelToken += 1;
-  inpainter.dispose();
+  for (const controller of downloadControllers.values()) controller.abort();
+  downloadControllers.clear();
 });
 </script>
 
@@ -228,7 +387,7 @@ onBeforeUnmount(() => {
         <a
           href="/"
           class="flex min-w-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-          aria-label="返回 Moonshine 编辑器"
+          aria-label="返回 PaintX 编辑器"
         >
           <div
             class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/15 text-primary"
@@ -237,7 +396,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="min-w-0 leading-tight">
             <div class="flex items-center gap-1.5">
-              <span class="truncate text-sm font-semibold tracking-tight">Moonshine</span>
+              <span class="truncate text-sm font-semibold tracking-tight">PaintX</span>
               <Badge variant="outline" class="hidden sm:inline-flex">Web</Badge>
             </div>
             <p class="hidden truncate text-[11px] text-muted-foreground sm:block">
@@ -336,7 +495,170 @@ onBeforeUnmount(() => {
               </p>
             </header>
 
-            <div v-if="activeSection === 'model'" class="space-y-6"></div>
+            <div v-if="activeSection === 'model'" class="space-y-6">
+              <section class="rounded-2xl border border-border bg-card/60 p-4 shadow-sm sm:p-5">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <h2 class="text-sm font-semibold">模型下载列表</h2>
+                    <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
+                      加载顺序：浏览器缓存 → 站点本地模型 → 远程源。收藏的模型会优先排列在最前，收藏与缓存都保存在当前浏览器中。
+                    </p>
+                  </div>
+                  <div class="flex shrink-0 flex-wrap items-center gap-2">
+                    <Badge v-if="favoriteIds.length" variant="warning">
+                      已收藏 {{ favoriteIds.length }}
+                    </Badge>
+                    <Badge variant="outline">按顺序自动探测</Badge>
+                  </div>
+                </div>
+                <ul class="mt-4 space-y-3">
+                  <li
+                    v-for="model in sortedModels"
+                    :key="model.id"
+                    class="rounded-xl border border-border/70 bg-background/60 p-3.5"
+                  >
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <h3 class="text-xs font-medium">{{ model.label }}</h3>
+                          <Badge v-if="model.id === selectedModel.id" variant="success">当前选中</Badge>
+                          <Badge :variant="taskBadge(model).variant">{{ taskBadge(model).text }}</Badge>
+                        </div>
+                        <p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+                          {{ model.description }}
+                        </p>
+                      </div>
+                      <div class="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          class="inline-flex size-7 items-center justify-center rounded-md border transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                          :class="
+                            isFavorite(model.id)
+                              ? 'border-warning/40 bg-warning/10 text-warning'
+                              : 'border-border bg-card text-muted-foreground hover:bg-accent hover:text-foreground'
+                          "
+                          :aria-pressed="isFavorite(model.id)"
+                          :aria-label="isFavorite(model.id) ? `取消收藏 ${model.label}` : `收藏 ${model.label}`"
+                          :title="isFavorite(model.id) ? '取消收藏' : '收藏'"
+                          @click="toggleFavorite(model)"
+                        >
+                          <Star
+                            class="size-3.5"
+                            :fill="isFavorite(model.id) ? 'currentColor' : 'none'"
+                          />
+                        </button>
+                        <span
+                          class="shrink-0 rounded-full border border-border px-2 py-0.5 text-[11px] tabular text-muted-foreground"
+                        >
+                          {{ formatBytes(model.expectedBytes) }}
+                        </span>
+                      </div>
+                    </div>
+                    <p class="mt-2 text-[11px] text-muted-foreground">
+                      文件：
+                      <code class="rounded bg-muted px-1 py-0.5 text-[11px]">{{ model.file }}</code>
+                    </p>
+                    <div class="mt-2 flex flex-wrap gap-1.5">
+                      <a
+                        v-for="source in model.sources"
+                        :key="source.url"
+                        :href="source.url"
+                        target="_blank"
+                        rel="noreferrer"
+                        class="inline-flex items-center rounded-md border border-border/70 bg-card px-2 py-0.5 text-[11px] text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
+                      >
+                        {{ sourceHost(source.url) }}
+                      </a>
+                    </div>
+
+                    <div
+                      v-if="modelTasks[model.id].status === 'downloading'"
+                      class="mt-3 space-y-1.5"
+                      role="progressbar"
+                      :aria-label="`${model.label} 下载进度`"
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      :aria-valuenow="progressPercent(modelTasks[model.id])"
+                    >
+                      <div class="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                        <span class="tabular">
+                          {{ formatBytes(modelTasks[model.id].loaded) }} /
+                          {{ formatBytes(modelTasks[model.id].total) }}
+                        </span>
+                        <span class="font-medium tabular text-foreground">
+                          {{ progressPercent(modelTasks[model.id]) }}%
+                        </span>
+                      </div>
+                      <div class="h-1.5 overflow-hidden rounded-full bg-muted">
+                        <div
+                          class="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
+                          :style="{
+                            width: `${Math.max(2, progressPercent(modelTasks[model.id]))}%`,
+                          }"
+                        />
+                      </div>
+                    </div>
+
+                    <p
+                      v-else-if="
+                        modelTasks[model.id].status === 'error' && modelTasks[model.id].error
+                      "
+                      class="mt-3 flex items-start gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-2 text-[11px] leading-relaxed text-destructive"
+                    >
+                      <CircleExclamationPoint class="mt-0.5 size-3.5 shrink-0" />
+                      <span class="break-words">{{ modelTasks[model.id].error }}</span>
+                    </p>
+
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        :variant="modelTasks[model.id].status === 'error' ? 'default' : 'outline'"
+                        :disabled="
+                          modelTasks[model.id].status === 'downloading' ||
+                          modelTasks[model.id].cached
+                        "
+                        @click="handleDownloadModel(model)"
+                      >
+                        <LoaderCircle
+                          v-if="modelTasks[model.id].status === 'downloading'"
+                          class="size-3.5 animate-spin"
+                        />
+                        <Check v-else-if="modelTasks[model.id].cached" class="size-3.5" />
+                        <Download v-else class="size-3.5" />
+                        {{
+                          modelTasks[model.id].status === 'downloading'
+                            ? '下载中…'
+                            : modelTasks[model.id].status === 'error'
+                              ? '重试下载'
+                              : modelTasks[model.id].cached
+                                ? '已下载'
+                                : '下载'
+                        }}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        class="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                        :disabled="
+                          modelTasks[model.id].status === 'downloading' ||
+                          !modelTasks[model.id].cached
+                        "
+                        @click="handleDeleteModel(model)"
+                      >
+                        <Trash class="size-3.5" />
+                        删除
+                      </Button>
+                      <span
+                        v-if="modelTasks[model.id].cached"
+                        class="text-[11px] text-muted-foreground"
+                      >
+                        本地已缓存 · {{ formatBytes(modelTasks[model.id].bytes) }}
+                      </span>
+                    </div>
+                  </li>
+                </ul>
+              </section>
+            </div>
 
             <div v-else-if="activeSection === 'cache'" class="space-y-6">
               <section class="rounded-2xl border border-border bg-card/60 p-4 shadow-sm sm:p-5">
@@ -350,8 +672,8 @@ onBeforeUnmount(() => {
                     <div class="min-w-0 space-y-1">
                       <div class="flex flex-wrap items-center gap-2">
                         <h2 class="text-sm font-semibold">浏览器模型缓存</h2>
-                        <Badge :variant="cacheInfo ? 'success' : 'outline'">
-                          {{ cacheInfo ? '已缓存' : '未缓存' }}
+                        <Badge :variant="cachedModels.length ? 'success' : 'outline'">
+                          {{ cachedModels.length ? `已缓存 ${cachedModels.length} 个` : '未缓存' }}
                         </Badge>
                       </div>
                       <p class="text-xs leading-relaxed text-muted-foreground">
@@ -360,7 +682,7 @@ onBeforeUnmount(() => {
                     </div>
                   </div>
                   <span class="shrink-0 rounded-full border border-border px-2 py-0.5 text-[11px] tabular text-muted-foreground">
-                    {{ cacheInfo ? cacheBytes : '0 B' }}
+                    {{ cachedModels.length ? cacheBytes : '0 B' }}
                   </span>
                 </div>
 
@@ -368,7 +690,7 @@ onBeforeUnmount(() => {
                   <Button
                     variant="destructive"
                     size="sm"
-                    :disabled="loading || !cacheInfo"
+                    :disabled="anyDownloading || !cachedModels.length"
                     @click="handleClearCache"
                   >
                     <Trash class="size-3.5" />
@@ -377,19 +699,21 @@ onBeforeUnmount(() => {
                   <Button
                     variant="outline"
                     size="sm"
-                    :disabled="loading"
+                    :disabled="selectedTask.status === 'downloading'"
                     @click="handleReloadModel"
                   >
-                    <RefreshCw :class="cn('size-3.5', loading && 'animate-spin')" />
+                    <RefreshCw
+                      :class="cn('size-3.5', selectedTask.status === 'downloading' && 'animate-spin')"
+                    />
                     按当前来源重新加载
                   </Button>
                 </div>
 
                 <p class="mt-3 rounded-lg bg-muted/40 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
                   {{
-                    cacheInfo
-                      ? '清除后不会立刻卸载当前页面内存中的模型，但会删除本机缓存；下次打开编辑器或刷新页面时会重新获取。'
-                      : '当前没有可清除的浏览器缓存。返回编辑器打开图片后会自动下载并缓存模型。'
+                    cachedModels.length
+                      ? `已缓存 ${cachedModels.length} 个模型，共 ${cacheBytes}。清除后不会立刻卸载编辑器内存中的模型，下次打开或刷新时会重新获取。`
+                      : '当前没有可清除的浏览器缓存。可在上方模型下载列表点击“下载”缓存模型。'
                   }}
                 </p>
               </section>
@@ -399,7 +723,7 @@ onBeforeUnmount(() => {
                 <ul class="mt-3 space-y-2.5">
                   <li class="flex items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
                     <Check class="mt-0.5 size-3.5 shrink-0 text-primary" />
-                    <span>首次从站点本地模型或远程来源加载后，会写入约 {{ formatBytes(MODEL_EXPECTED_BYTES) }} 的浏览器缓存。</span>
+                    <span>每个已下载的模型都会分别写入浏览器缓存，可在上方列表按模型删除。</span>
                   </li>
                   <li class="flex items-start gap-2.5 text-xs leading-relaxed text-muted-foreground">
                     <Check class="mt-0.5 size-3.5 shrink-0 text-primary" />

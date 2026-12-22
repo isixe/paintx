@@ -536,7 +536,7 @@ onBeforeUnmount(() => {
         </div>
         <div class="min-w-0 leading-tight">
           <div class="flex items-center gap-1.5">
-            <span class="truncate text-sm font-semibold tracking-tight">Moonshine</span>
+            <span class="truncate text-sm font-semibold tracking-tight">PaintX</span>
             <Badge variant="outline" class="hidden sm:inline-flex">Web</Badge>
           </div>
           <p class="hidden truncate text-[11px] text-muted-foreground sm:block">
