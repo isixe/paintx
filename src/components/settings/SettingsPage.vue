@@ -39,6 +39,7 @@ import {
   readDefaultModelId,
 } from '@/lib/model';
 import { applyTheme, initTheme, theme, toggleTheme } from '@/lib/theme';
+import { appVersion } from '@/lib/version';
 import { navigate } from 'astro:transitions/client';
 
 type SectionId = 'model' | 'cache' | 'appearance' | 'about';
@@ -781,7 +782,29 @@ onBeforeUnmount(() => {
               </section>
             </div>
 
-            <div v-else class="space-y-6" />
+            <div v-else class="space-y-6">
+              <section class="rounded-2xl border border-border/80 bg-card/40 p-4 sm:p-5">
+                <div class="flex items-start gap-3.5">
+                  <span
+                    class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted/70 text-muted-foreground"
+                  >
+                    <Info class="size-4" />
+                  </span>
+                  <div class="min-w-0 space-y-1">
+                    <h2 class="text-sm font-semibold">{{ t('sectionAbout') }}</h2>
+                    <p class="text-xs leading-relaxed text-muted-foreground">
+                      {{ t('sectionAboutIntro') }}
+                    </p>
+                  </div>
+                </div>
+                <div
+                  class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/50 px-3.5 py-3"
+                >
+                  <span class="text-xs font-medium">{{ t('aboutVersion') }}</span>
+                  <span class="mt-0.5 text-[13px] text-muted-foreground">v{{ appVersion }}</span>
+                </div>
+              </section>
+            </div>
           </div>
         </main>
       </div>

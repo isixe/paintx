@@ -176,6 +176,7 @@ const zh = {
   themePreferenceDescription:
     '当前选择会保存到当前浏览器的本地存储（paintx.theme），并在编辑器与设置页之间同步。也可以使用页面右上角的图标快速切换。',
   currentTheme: '当前主题',
+  aboutVersion: '版本',
 
   compareTitle: '修复前后对比',
   compareDescription: '拖动滑块，左右对比原始图片与修复结果。',
@@ -390,6 +391,7 @@ const en: Record<MessageKey, string> = {
   themePreferenceDescription:
     "Your choice is saved to this browser's local storage (paintx.theme) and synced between the editor and settings. You can also toggle it with the icon at the top right.",
   currentTheme: 'Current theme',
+  aboutVersion: 'Version',
 
   compareTitle: 'Before & after',
   compareDescription: 'Drag the slider to compare the original image with the result.',
