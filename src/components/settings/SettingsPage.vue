@@ -37,6 +37,7 @@ import {
   inspectCachedModel,
   loadModelBuffer,
   persistFavoriteModelIds,
+  persistSelectedModelId,
   readFavoriteModelIds,
 } from '@/lib/model';
 import { applyTheme, initTheme, theme, toggleTheme } from '@/lib/theme';
@@ -113,6 +114,9 @@ const modelTasks = reactive<Record<string, ModelTask>>(
 const selectedModelId = ref(initialModelId());
 const selectedModel = computed(() => getModelById(selectedModelId.value));
 const selectedTask = computed(() => modelTasks[selectedModel.value.id]);
+const activeModelId = ref(selectedModelId.value);
+const activeModel = computed(() => getModelById(activeModelId.value));
+const activeTask = computed(() => modelTasks[activeModel.value.id]);
 
 const favoriteIds = ref<string[]>(readFavoriteModelIds());
 const favoriteSet = computed(() => new Set(favoriteIds.value));
@@ -122,6 +126,38 @@ const sortedModels = computed(() => {
     (a, b) => Number(favorites.has(b.id)) - Number(favorites.has(a.id)),
   );
 });
+
+const checkedIds = ref<string[]>([]);
+const checkedSet = computed(() => new Set(checkedIds.value));
+const checkedModels = computed(() =>
+  sortedModels.value.filter((model) => checkedSet.value.has(model.id)),
+);
+const allChecked = computed(
+  () => MODELS.length > 0 && MODELS.every((model) => checkedSet.value.has(model.id)),
+);
+const someChecked = computed(() => checkedIds.value.length > 0 && !allChecked.value);
+const batchDownloadTargets = computed(() =>
+  checkedModels.value.filter(
+    (model) =>
+      !modelTasks[model.id].cached && modelTasks[model.id].status !== 'downloading',
+  ),
+);
+const batchDeleteTargets = computed(() =>
+  checkedModels.value.filter(
+    (model) => modelTasks[model.id].cached && modelTasks[model.id].status !== 'downloading',
+  ),
+);
+const batchDeleteBlocked = computed(() =>
+  checkedModels.value.some((model) => modelTasks[model.id].status === 'downloading'),
+);
+const batchDownloading = computed(() =>
+  checkedModels.value.some((model) => modelTasks[model.id].status === 'downloading'),
+);
+const allCheckedFavorite = computed(
+  () =>
+    checkedModels.value.length > 0 &&
+    checkedModels.value.every((model) => favoriteSet.value.has(model.id)),
+);
 
 const cachedModels = computed(() =>
   MODELS.filter((model) => modelTasks[model.id].cached),
@@ -219,6 +255,53 @@ function toggleFavorite(model: ModelDescriptor) {
     currentlyFavorite ? `已取消收藏 ${model.label}` : `已收藏 ${model.label}`,
     'info',
   );
+}
+
+function selectActiveModel(model: ModelDescriptor) {
+  activeModelId.value = model.id;
+}
+
+function isChecked(id: string): boolean {
+  return checkedSet.value.has(id);
+}
+
+function toggleChecked(id: string) {
+  checkedIds.value = checkedSet.value.has(id)
+    ? checkedIds.value.filter((item) => item !== id)
+    : [...checkedIds.value, id];
+}
+
+function toggleSelectAll() {
+  checkedIds.value = allChecked.value ? [] : MODELS.map((model) => model.id);
+}
+
+function handleBatchFavorite() {
+  const targets = checkedModels.value;
+  if (!targets.length) {
+    showToast('请先勾选要处理的模型', 'info');
+    return;
+  }
+
+  const targetIds = targets.map((model) => model.id);
+  const shouldFavorite = !allCheckedFavorite.value;
+  const next = shouldFavorite
+    ? [...new Set([...favoriteIds.value, ...targetIds])]
+    : favoriteIds.value.filter((id) => !targetIds.includes(id));
+  favoriteIds.value = next;
+  persistFavoriteModelIds(next);
+  showToast(
+    shouldFavorite
+      ? `已收藏 ${targets.length} 个模型`
+      : `已取消收藏 ${targets.length} 个模型`,
+    'info',
+  );
+}
+
+function handleSetCurrentModel(model: ModelDescriptor) {
+  if (model.id === selectedModelId.value) return;
+  selectedModelId.value = model.id;
+  persistSelectedModelId(model.id);
+  showToast(`当前模型已切换为 ${model.label}`, 'success');
 }
 
 async function handleDownloadModel(
@@ -324,6 +407,55 @@ async function handleDeleteModel(model: ModelDescriptor) {
   } catch (error) {
     errorLog.value = formatErrorLog(error, `删除模型缓存失败：${model.label}`);
     showToast(`删除失败：${errorMessage(error)}`, 'error');
+  }
+}
+
+async function handleBatchDownload() {
+  const targets = batchDownloadTargets.value;
+  if (!targets.length) {
+    showToast('所选模型都已缓存或正在下载', 'info');
+    return;
+  }
+
+  await Promise.all(
+    targets.map((model) => handleDownloadModel(model, { force: false, notify: false })),
+  );
+  const downloaded = targets.filter((model) => modelTasks[model.id].cached).length;
+  const failed = targets.length - downloaded;
+
+  if (failed > 0) {
+    showToast(`批量下载完成：成功 ${downloaded} 个，失败 ${failed} 个`, 'error');
+  } else {
+    showToast(`已下载 ${downloaded} 个模型`, 'success');
+  }
+}
+
+async function handleBatchDelete() {
+  const targets = batchDeleteTargets.value;
+  if (!targets.length) {
+    showToast('请先勾选已缓存的模型', 'info');
+    return;
+  }
+
+  const results = await Promise.allSettled(targets.map((model) => clearCachedModel(model)));
+  let deleted = 0;
+  let failed = 0;
+
+  results.forEach((result, index) => {
+    const model = targets[index];
+    if (result.status === 'rejected') {
+      failed += 1;
+      errorLog.value = formatErrorLog(result.reason, `批量删除模型缓存失败：${model.label}`);
+      return;
+    }
+    Object.assign(modelTasks[model.id], createTask(model));
+    deleted += 1;
+  });
+
+  if (failed > 0) {
+    showToast(`批量删除完成：成功 ${deleted} 个，失败 ${failed} 个`, 'error');
+  } else {
+    showToast(`已删除 ${deleted} 个本地模型`, 'info');
   }
 }
 
@@ -482,7 +614,10 @@ onBeforeUnmount(() => {
         </aside>
 
         <main class="min-h-0 min-w-0 flex-1 overflow-y-auto">
-          <div class="mx-auto w-full max-w-3xl p-4 sm:p-6 lg:p-8">
+          <div
+            class="mx-auto w-full p-4 sm:p-6 lg:p-8"
+            :class="activeSection === 'model' ? 'max-w-5xl' : 'max-w-3xl'"
+          >
             <header class="mb-6 space-y-1.5">
               <p class="text-[11px] font-semibold tracking-[0.18em] text-primary uppercase">
                 设置 / {{ activeMeta.label }}
@@ -501,7 +636,7 @@ onBeforeUnmount(() => {
                   <div class="min-w-0">
                     <h2 class="text-sm font-semibold">模型下载列表</h2>
                     <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      加载顺序：浏览器缓存 → 站点本地模型 → 远程源。收藏的模型会优先排列在最前，收藏与缓存都保存在当前浏览器中。
+                      加载顺序：浏览器缓存 → 站点本地模型 → 远程源。勾选左侧卡片可批量下载、删除或收藏，点击卡片在右侧查看来源与下载进度；收藏与缓存都保存在当前浏览器中。
                     </p>
                   </div>
                   <div class="flex shrink-0 flex-wrap items-center gap-2">
@@ -511,126 +646,289 @@ onBeforeUnmount(() => {
                     <Badge variant="outline">按顺序自动探测</Badge>
                   </div>
                 </div>
-                <ul class="mt-4 space-y-3">
-                  <li
-                    v-for="model in sortedModels"
-                    :key="model.id"
-                    class="rounded-xl border border-border/70 bg-background/60 p-3.5"
-                  >
-                    <div class="flex items-start justify-between gap-3">
-                      <div class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center gap-2">
-                          <h3 class="text-xs font-medium">{{ model.label }}</h3>
-                          <Badge v-if="model.id === selectedModel.id" variant="success">当前选中</Badge>
-                          <Badge :variant="taskBadge(model).variant">{{ taskBadge(model).text }}</Badge>
-                        </div>
-                        <p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                          {{ model.description }}
-                        </p>
+                <div class="mt-4 grid gap-4 lg:grid-cols-[18rem_minmax(0,1fr)] lg:items-start">
+                  <div class="min-w-0 space-y-3">
+                    <div class="rounded-xl border border-border/70 bg-background/60 p-2.5">
+                      <div class="flex items-center justify-between gap-2 px-0.5">
+                        <label class="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+                          <input
+                            type="checkbox"
+                            class="size-3.5 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                            :checked="allChecked"
+                            :indeterminate.prop="someChecked"
+                            aria-label="全选模型"
+                            @change="toggleSelectAll"
+                          />
+                          全选
+                        </label>
+                        <span class="text-[11px] tabular text-muted-foreground">
+                          {{
+                            checkedIds.length
+                              ? `已选 ${checkedIds.length} / ${MODELS.length}`
+                              : `共 ${MODELS.length} 个`
+                          }}
+                        </span>
                       </div>
-                      <div class="flex shrink-0 items-center gap-1.5">
-                        <button
-                          type="button"
-                          class="inline-flex size-7 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-                          :class="
-                            isFavorite(model.id)
-                              ? 'text-warning'
-                              : 'text-muted-foreground hover:text-foreground'
-                          "
-                          :aria-pressed="isFavorite(model.id)"
-                          :aria-label="isFavorite(model.id) ? `取消收藏 ${model.label}` : `收藏 ${model.label}`"
-                          :title="isFavorite(model.id) ? '取消收藏' : '收藏'"
-                          @click="toggleFavorite(model)"
+                      <div class="mt-2 flex flex-wrap gap-1.5">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          :disabled="!batchDownloadTargets.length"
+                          @click="handleBatchDownload"
+                        >
+                          <LoaderCircle v-if="batchDownloading" class="size-3.5 animate-spin" />
+                          <Download v-else class="size-3.5" />
+                          批量下载
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          class="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          :disabled="!batchDeleteTargets.length || batchDeleteBlocked"
+                          @click="handleBatchDelete"
+                        >
+                          <Trash class="size-3.5" />
+                          批量删除
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          :disabled="!checkedModels.length"
+                          @click="handleBatchFavorite"
                         >
                           <Star
                             class="size-3.5"
-                            :fill="isFavorite(model.id) ? 'currentColor' : 'none'"
+                            :class="allCheckedFavorite ? 'text-warning' : undefined"
+                            :fill="allCheckedFavorite ? 'currentColor' : 'none'"
                           />
-                        </button>
-                        <span
-                          class="shrink-0 rounded-full border border-border px-2 py-0.5 text-[11px] tabular text-muted-foreground"
-                        >
-                          {{ formatBytes(model.expectedBytes) }}
-                        </span>
+                          {{ allCheckedFavorite ? '取消收藏' : '批量收藏' }}
+                        </Button>
                       </div>
-                    </div>
-                    <p class="mt-2 text-[11px] text-muted-foreground">
-                      文件：
-                      <code class="rounded bg-muted px-1 py-0.5 text-[11px]">{{ model.file }}</code>
-                    </p>
-                    <div class="mt-2 flex flex-wrap gap-1.5">
-                      <a
-                        v-for="source in model.sources"
-                        :key="source.url"
-                        :href="source.url"
-                        target="_blank"
-                        rel="noreferrer"
-                        class="inline-flex items-center rounded-md border border-border/70 bg-card px-2 py-0.5 text-[11px] text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
-                      >
-                        {{ sourceHost(source.url) }}
-                      </a>
                     </div>
 
+                    <ul class="space-y-2.5">
+                      <li
+                        v-for="model in sortedModels"
+                        :key="model.id"
+                        class="rounded-xl border p-3 transition"
+                        :class="
+                          model.id === activeModelId
+                            ? 'border-primary/40 bg-primary/[0.04] ring-1 ring-primary/20'
+                            : 'border-border/70 bg-background/60 hover:border-border'
+                        "
+                      >
+                        <div class="flex items-start gap-2.5">
+                          <input
+                            type="checkbox"
+                            class="mt-0.5 size-3.5 shrink-0 cursor-pointer accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                            :checked="isChecked(model.id)"
+                            :aria-label="`选择 ${model.label}`"
+                            @change="toggleChecked(model.id)"
+                          />
+                          <button
+                            type="button"
+                            class="min-w-0 flex-1 rounded-md text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                            :aria-pressed="model.id === activeModelId"
+                            @click="selectActiveModel(model)"
+                          >
+                            <span class="flex flex-wrap items-center gap-1.5">
+                              <span class="text-xs font-medium text-foreground">{{ model.label }}</span>
+                              <Badge v-if="model.id === selectedModelId" variant="success">当前选中</Badge>
+                              <Badge :variant="taskBadge(model).variant">{{ taskBadge(model).text }}</Badge>
+                            </span>
+                            <span class="mt-1 block text-[11px] leading-relaxed text-muted-foreground">
+                              {{ model.description }}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            class="inline-flex size-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                            :class="
+                              isFavorite(model.id)
+                                ? 'text-warning'
+                                : 'text-muted-foreground hover:text-foreground'
+                            "
+                            :aria-pressed="isFavorite(model.id)"
+                            :aria-label="isFavorite(model.id) ? `取消收藏 ${model.label}` : `收藏 ${model.label}`"
+                            :title="isFavorite(model.id) ? '取消收藏' : '收藏'"
+                            @click="toggleFavorite(model)"
+                          >
+                            <Star
+                              class="size-3.5"
+                              :fill="isFavorite(model.id) ? 'currentColor' : 'none'"
+                            />
+                          </button>
+                        </div>
+
+                        <div
+                          v-if="modelTasks[model.id].status === 'downloading'"
+                          class="mt-2.5 space-y-1"
+                          role="progressbar"
+                          :aria-label="`${model.label} 下载进度`"
+                          aria-valuemin="0"
+                          aria-valuemax="100"
+                          :aria-valuenow="progressPercent(modelTasks[model.id])"
+                        >
+                          <div class="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                            <span class="tabular">
+                              {{ formatBytes(modelTasks[model.id].loaded) }} /
+                              {{ formatBytes(modelTasks[model.id].total) }}
+                            </span>
+                            <span class="font-medium tabular text-foreground">
+                              {{ progressPercent(modelTasks[model.id]) }}%
+                            </span>
+                          </div>
+                          <div class="h-1.5 overflow-hidden rounded-full bg-muted">
+                            <div
+                              class="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
+                              :style="{
+                                width: `${Math.max(2, progressPercent(modelTasks[model.id]))}%`,
+                              }"
+                            />
+                          </div>
+                        </div>
+                        <p
+                          v-else-if="modelTasks[model.id].cached"
+                          class="mt-2 text-[11px] text-muted-foreground"
+                        >
+                          本地已缓存 · {{ formatBytes(modelTasks[model.id].bytes) }}
+                        </p>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div class="min-w-0 rounded-xl border border-border/70 bg-background/60 p-4 sm:p-5">
+                    <div class="flex items-start justify-between gap-3">
+                      <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                          <h3 class="text-sm font-semibold">{{ activeModel.label }}</h3>
+                          <Badge v-if="activeModel.id === selectedModelId" variant="success">当前选中</Badge>
+                          <Badge :variant="taskBadge(activeModel).variant">{{ taskBadge(activeModel).text }}</Badge>
+                        </div>
+                        <p class="mt-1 text-xs leading-relaxed text-muted-foreground">
+                          {{ activeModel.description }}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        class="inline-flex size-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                        :class="
+                          isFavorite(activeModel.id)
+                            ? 'text-warning'
+                            : 'text-muted-foreground hover:text-foreground'
+                        "
+                        :aria-pressed="isFavorite(activeModel.id)"
+                        :aria-label="isFavorite(activeModel.id) ? `取消收藏 ${activeModel.label}` : `收藏 ${activeModel.label}`"
+                        :title="isFavorite(activeModel.id) ? '取消收藏' : '收藏'"
+                        @click="toggleFavorite(activeModel)"
+                      >
+                        <Star
+                          class="size-3.5"
+                          :fill="isFavorite(activeModel.id) ? 'currentColor' : 'none'"
+                        />
+                      </button>
+                    </div>
+
+                    <dl class="mt-4 space-y-2 text-[11px]">
+                      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <dt class="text-muted-foreground">文件</dt>
+                        <dd>
+                          <code class="rounded bg-muted px-1 py-0.5 text-[11px]">{{ activeModel.file }}</code>
+                        </dd>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <dt class="text-muted-foreground">预期大小</dt>
+                        <dd class="tabular">{{ formatBytes(activeModel.expectedBytes) }}</dd>
+                      </div>
+                      <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <dt class="text-muted-foreground">下载源</dt>
+                        <dd class="flex flex-wrap gap-1.5">
+                          <a
+                            v-for="source in activeModel.sources"
+                            :key="source.url"
+                            :href="source.url"
+                            target="_blank"
+                            rel="noreferrer"
+                            class="inline-flex items-center rounded-md border border-border/70 bg-card px-2 py-0.5 text-[11px] text-muted-foreground transition hover:border-foreground/30 hover:text-foreground"
+                          >
+                            {{ sourceHost(source.url) }}
+                          </a>
+                        </dd>
+                      </div>
+                    </dl>
+
                     <div
-                      v-if="modelTasks[model.id].status === 'downloading'"
-                      class="mt-3 space-y-1.5"
+                      v-if="activeTask.status === 'downloading'"
+                      class="mt-4 space-y-1.5"
                       role="progressbar"
-                      :aria-label="`${model.label} 下载进度`"
+                      :aria-label="`${activeModel.label} 下载进度`"
                       aria-valuemin="0"
                       aria-valuemax="100"
-                      :aria-valuenow="progressPercent(modelTasks[model.id])"
+                      :aria-valuenow="progressPercent(activeTask)"
                     >
-                      <div class="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                      <div class="flex items-center justify-between gap-2 text-xs text-muted-foreground">
                         <span class="tabular">
-                          {{ formatBytes(modelTasks[model.id].loaded) }} /
-                          {{ formatBytes(modelTasks[model.id].total) }}
+                          {{ formatBytes(activeTask.loaded) }} / {{ formatBytes(activeTask.total) }}
                         </span>
                         <span class="font-medium tabular text-foreground">
-                          {{ progressPercent(modelTasks[model.id]) }}%
+                          {{ progressPercent(activeTask) }}%
                         </span>
                       </div>
-                      <div class="h-1.5 overflow-hidden rounded-full bg-muted">
+                      <div class="h-2 overflow-hidden rounded-full bg-muted">
                         <div
                           class="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
-                          :style="{
-                            width: `${Math.max(2, progressPercent(modelTasks[model.id]))}%`,
-                          }"
+                          :style="{ width: `${Math.max(2, progressPercent(activeTask))}%` }"
                         />
                       </div>
+                      <p class="text-[11px] text-muted-foreground">正在下载模型文件，完成后会写入浏览器缓存。</p>
                     </div>
 
                     <p
-                      v-else-if="
-                        modelTasks[model.id].status === 'error' && modelTasks[model.id].error
-                      "
-                      class="mt-3 flex items-start gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-2.5 py-2 text-[11px] leading-relaxed text-destructive"
+                      v-else-if="activeTask.status === 'error' && activeTask.error"
+                      class="mt-4 flex items-start gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-xs leading-relaxed text-destructive"
                     >
                       <CircleExclamationPoint class="mt-0.5 size-3.5 shrink-0" />
-                      <span class="break-words">{{ modelTasks[model.id].error }}</span>
+                      <span class="break-words">{{ activeTask.error }}</span>
                     </p>
 
-                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                    <div
+                      v-else-if="activeTask.cached"
+                      class="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/25 bg-success/[0.07] px-3 py-2.5 text-xs"
+                    >
+                      <span class="font-medium text-success">
+                        本地已缓存 · {{ formatBytes(activeTask.bytes) }}
+                      </span>
+                      <span v-if="activeTask.source" class="text-[11px] text-muted-foreground">
+                        来源：{{ activeTask.source }}
+                      </span>
+                    </div>
+
+                    <p
+                      v-else
+                      class="mt-4 rounded-lg bg-muted/40 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground"
+                    >
+                      尚未下载到本地，下载后可在后续打开编辑器时直接复用。
+                    </p>
+
+                    <div class="mt-4 flex flex-wrap items-center gap-2">
                       <Button
                         size="sm"
-                        :variant="modelTasks[model.id].status === 'error' ? 'default' : 'outline'"
-                        :disabled="
-                          modelTasks[model.id].status === 'downloading' ||
-                          modelTasks[model.id].cached
-                        "
-                        @click="handleDownloadModel(model)"
+                        :variant="activeTask.status === 'error' ? 'default' : 'outline'"
+                        :disabled="activeTask.status === 'downloading' || activeTask.cached"
+                        @click="handleDownloadModel(activeModel)"
                       >
                         <LoaderCircle
-                          v-if="modelTasks[model.id].status === 'downloading'"
+                          v-if="activeTask.status === 'downloading'"
                           class="size-3.5 animate-spin"
                         />
-                        <Check v-else-if="modelTasks[model.id].cached" class="size-3.5" />
+                        <Check v-else-if="activeTask.cached" class="size-3.5" />
                         <Download v-else class="size-3.5" />
                         {{
-                          modelTasks[model.id].status === 'downloading'
+                          activeTask.status === 'downloading'
                             ? '下载中…'
-                            : modelTasks[model.id].status === 'error'
+                            : activeTask.status === 'error'
                               ? '重试下载'
-                              : modelTasks[model.id].cached
+                              : activeTask.cached
                                 ? '已下载'
                                 : '下载'
                         }}
@@ -639,24 +937,24 @@ onBeforeUnmount(() => {
                         variant="outline"
                         size="sm"
                         class="text-destructive hover:bg-destructive/10 hover:text-destructive"
-                        :disabled="
-                          modelTasks[model.id].status === 'downloading' ||
-                          !modelTasks[model.id].cached
-                        "
-                        @click="handleDeleteModel(model)"
+                        :disabled="activeTask.status === 'downloading' || !activeTask.cached"
+                        @click="handleDeleteModel(activeModel)"
                       >
                         <Trash class="size-3.5" />
                         删除
                       </Button>
-                      <span
-                        v-if="modelTasks[model.id].cached"
-                        class="text-[11px] text-muted-foreground"
+                      <Button
+                        v-if="activeModel.id !== selectedModelId"
+                        variant="outline"
+                        size="sm"
+                        @click="handleSetCurrentModel(activeModel)"
                       >
-                        本地已缓存 · {{ formatBytes(modelTasks[model.id].bytes) }}
-                      </span>
+                        <Check class="size-3.5" />
+                        设为当前模型
+                      </Button>
                     </div>
-                  </li>
-                </ul>
+                  </div>
+                </div>
               </section>
             </div>
 
