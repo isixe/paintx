@@ -201,14 +201,6 @@ function onFormatChange(value: string) {
           <Slider v-model="feather" :min="0" :max="40" :step="1" />
         </div>
 
-        <label class="flex cursor-pointer items-center justify-between text-sm">
-          <span class="flex items-center gap-2 text-muted-foreground">
-            <component :is="maskVisible ? Eye : EyeOff" class="size-3.5" />
-            显示蒙版遮罩
-          </span>
-          <Switch v-model="maskVisible" />
-        </label>
-
         <Button
           variant="outline"
           size="sm"
