@@ -139,22 +139,77 @@ export function composeResult(
 }
 
 /**
+ * Converts the painted mask into a strictly binary mask and fills enclosed
+ * holes. LaMa is sensitive to semi-transparent edges and gaps: the model
+ * expects a pure 0/1 mask whose interior is solid.
+ */
+export function buildSolidMask(maskData: Uint8ClampedArray, size: number): Uint8Array {
+  const area = size * size;
+  const solid = new Uint8Array(area);
+
+  for (let i = 0; i < area; i += 1) {
+    solid[i] = maskData[i * 4 + 3] > ALPHA_THRESHOLD ? 1 : 0;
+  }
+
+  // Flood fill the exterior from the border. Any unpainted pixel that the
+  // flood fill cannot reach is an enclosed hole, so it becomes part of the mask.
+  const exterior = new Uint8Array(area);
+  const queue = new Int32Array(area);
+  let head = 0;
+  let tail = 0;
+
+  const enqueue = (index: number) => {
+    if (solid[index] || exterior[index]) return;
+    exterior[index] = 1;
+    queue[tail] = index;
+    tail += 1;
+  };
+
+  for (let x = 0; x < size; x += 1) {
+    enqueue(x);
+    enqueue((size - 1) * size + x);
+  }
+  for (let y = 0; y < size; y += 1) {
+    enqueue(y * size);
+    enqueue(y * size + size - 1);
+  }
+
+  while (head < tail) {
+    const index = queue[head];
+    head += 1;
+    const x = index % size;
+    const y = (index - x) / size;
+    if (x > 0) enqueue(index - 1);
+    if (x < size - 1) enqueue(index + 1);
+    if (y > 0) enqueue(index - size);
+    if (y < size - 1) enqueue(index + size);
+  }
+
+  for (let i = 0; i < area; i += 1) {
+    if (!solid[i] && !exterior[i]) solid[i] = 1;
+  }
+
+  return solid;
+}
+
+/**
  * Builds the NCHW float32 tensor expected by the LaMa ONNX export:
- * channels 0-2 are RGB with masked pixels zeroed, channel 3 is the mask.
+ * channels 0-2 are RGB with masked pixels zeroed, channel 3 is a solid
+ * binary mask (0 or 1).
  */
 export function buildModelInput(roiPixels: ImageData, roiMask: ImageData, size: number): Float32Array {
   const area = size * size;
   const out = new Float32Array(4 * area);
   const rgb = roiPixels.data;
-  const alpha = roiMask.data;
+  const solidMask = buildSolidMask(roiMask.data, size);
 
   for (let i = 0; i < area; i += 1) {
-    const masked = alpha[i * 4 + 3] > ALPHA_THRESHOLD ? 1 : 0;
+    const masked = solidMask[i] === 1;
     const base = i * 4;
     out[i] = masked ? 0 : rgb[base] / 255;
     out[area + i] = masked ? 0 : rgb[base + 1] / 255;
     out[area * 2 + i] = masked ? 0 : rgb[base + 2] / 255;
-    out[area * 3 + i] = masked;
+    out[area * 3 + i] = masked ? 1 : 0;
   }
 
   return out;
