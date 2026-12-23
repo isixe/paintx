@@ -49,6 +49,16 @@ async function createSession(model: ArrayBuffer, gpu: boolean) {
       return { session: created, provider: 'webgpu' as const };
     } catch (error) {
       console.warn(translateMessage(locale, 'warnGpuFallback'), error);
+      try {
+        const created = await ort.InferenceSession.create(model, {
+          executionProviders: ['wasm'],
+          graphOptimizationLevel: 'all',
+        });
+        return { session: created, provider: 'wasm' as const };
+      } catch {
+        // A cached wasm init failure hides the root cause; report the original GPU error.
+        throw error instanceof Error ? error : new Error(String(error));
+      }
     }
   }
   const created = await ort.InferenceSession.create(model, {
