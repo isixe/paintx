@@ -34,6 +34,13 @@ import { inpaintImage } from '@/lib/pipeline';
 import { initTheme, theme, toggleTheme } from '@/lib/theme';
 import type { ImageSource, ModelStatus, OutputFormat, ToolMode } from '@/lib/types';
 
+interface Props {
+  // Whether the editor is the visible app view; window-level listeners are skipped otherwise.
+  active?: boolean;
+}
+
+const props = defineProps<Props>();
+
 const rootRef = ref<HTMLDivElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const canvasStage = ref<InstanceType<typeof CanvasStage> | null>(null);
@@ -318,10 +325,12 @@ function onDrop(event: DragEvent) {
 }
 
 function preventWindowDrop(event: DragEvent) {
+  if (props.active === false) return;
   if (event.dataTransfer?.types.includes('Files')) event.preventDefault();
 }
 
 function onPaste(event: ClipboardEvent) {
+  if (props.active === false) return;
   const items = event.clipboardData?.items;
   if (!items) return;
   for (const item of Array.from(items)) {

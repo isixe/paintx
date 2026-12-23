@@ -1,8 +1,8 @@
 ---
 import Layout from '@/layouts/Layout.astro';
-import EditorApp from '@/components/editor/EditorApp.vue';
+import AppShell from '@/components/AppShell.vue';
 ---
 
 <Layout>
-  <EditorApp client:only="vue" />
+  <AppShell client:only="vue" transition:persist="app-shell" />
 </Layout>
