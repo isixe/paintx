@@ -519,7 +519,6 @@ function onPointerMove(event: PointerEvent) {
   const rect = canvas.getBoundingClientRect();
   cursor = { x: event.clientX - rect.left, y: event.clientY - rect.top };
   const raw = toImagePoint(event.clientX, event.clientY);
-  cursorImg = raw;
   emitView();
 
   if (interaction === 'pan') {
@@ -595,7 +594,6 @@ function onPointerUp(event: PointerEvent) {
 function onPointerLeave() {
   if (interaction === 'idle') {
     cursor = null;
-    cursorImg = null;
     emitView();
     scheduleRender();
   }
