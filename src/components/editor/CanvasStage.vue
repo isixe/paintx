@@ -56,6 +56,8 @@ let rectStart: { x: number; y: number } | null = null;
 let rectEnd: { x: number; y: number } | null = null;
 let strokeDirty = false;
 let restoreToken = 0;
+let longPressTimer = 0;
+let longPressPoint: { x: number; y: number } | null = null;
 
 let resizeObserver: ResizeObserver | null = null;
 
@@ -255,13 +257,35 @@ function applyPinch() {
   scheduleRender();
 }
 
-/** Revert an in-progress stroke that was interrupted by a second finger. */
+/** Revert an in-progress stroke that was interrupted by a second finger or a touch long-press. */
 function cancelStroke() {
   rectStart = null;
   rectEnd = null;
   lastPoint = null;
   strokeDirty = false;
   void restoreFromHistory(cursorIndex.value);
+}
+
+/** Forget a pending touch long-press timer and its anchor point. */
+function clearLongPress() {
+  if (longPressTimer) {
+    window.clearTimeout(longPressTimer);
+    longPressTimer = 0;
+  }
+  longPressPoint = null;
+}
+
+/** A held-still touch opens the brush menu instead of leaving a painted dot. */
+function onLongPress() {
+  longPressTimer = 0;
+  const point = longPressPoint;
+  longPressPoint = null;
+  if (interaction !== 'paint') return;
+  cancelStroke();
+  interaction = 'idle';
+  activePointer = null;
+  scheduleRender();
+  if (point) openBrushMenuAt(point.x, point.y);
 }
 
 function clearMaskInternal() {
@@ -361,6 +385,7 @@ function clearMask() {
   interaction = 'idle';
   activePointer = null;
   activePointers.clear();
+  clearLongPress();
   rectStart = null;
   rectEnd = null;
   lastPoint = null;
@@ -464,6 +489,7 @@ function onPointerDown(event: PointerEvent) {
       /* ignore */
     }
     if (interaction === 'paint') cancelStroke();
+    clearLongPress();
     startPinch();
     return;
   }
@@ -499,6 +525,11 @@ function onPointerDown(event: PointerEvent) {
     rectEnd = point;
   } else {
     paintDot(point);
+    // A held-still touch long-press opens the brush menu and reverts the dot.
+    if (event.pointerType === 'touch') {
+      longPressPoint = { x: event.clientX, y: event.clientY };
+      longPressTimer = window.setTimeout(onLongPress, 550);
+    }
   }
   scheduleRender();
 }
@@ -514,6 +545,13 @@ function onPointerMove(event: PointerEvent) {
   if (interaction === 'pinch') {
     applyPinch();
     return;
+  }
+
+  // Movement beyond a few pixels counts as drawing intent, not a long-press.
+  if (longPressTimer && longPressPoint) {
+    const dx = event.clientX - longPressPoint.x;
+    const dy = event.clientY - longPressPoint.y;
+    if (Math.hypot(dx, dy) > 6) clearLongPress();
   }
 
   const rect = canvas.getBoundingClientRect();
@@ -574,6 +612,7 @@ function onPointerUp(event: PointerEvent) {
   } catch {
     /* ignore */
   }
+  clearLongPress();
 
   if (interaction === 'pinch') {
     // Lifted one finger: re-anchor or settle. The remaining finger never paints.
@@ -599,19 +638,26 @@ function onPointerLeave() {
   }
 }
 
-function onContextMenu(event: MouseEvent) {
-  event.preventDefault();
-  if (!props.image || props.busy) return;
-  if (props.tool !== 'brush' && props.tool !== 'erase') return;
+/** Open the brush menu, clamped inside the canvas container. */
+function openBrushMenuAt(clientX: number, clientY: number) {
   const container = containerRef.value;
   if (!container) return;
   const rect = container.getBoundingClientRect();
   const menuWidth = 224;
   const menuHeight = 92;
   brushMenu.value = {
-    x: clamp(event.clientX - rect.left, 8, Math.max(8, rect.width - menuWidth - 8)),
-    y: clamp(event.clientY - rect.top, 8, Math.max(8, rect.height - menuHeight - 8)),
+    x: clamp(clientX - rect.left, 8, Math.max(8, rect.width - menuWidth - 8)),
+    y: clamp(clientY - rect.top, 8, Math.max(8, rect.height - menuHeight - 8)),
   };
+}
+
+function onContextMenu(event: MouseEvent) {
+  event.preventDefault();
+  if (!props.image || props.busy) return;
+  if (props.tool !== 'brush' && props.tool !== 'erase') return;
+  // A touch long-press opens the menu from onLongPress after reverting the stroke.
+  if (interaction === 'paint') return;
+  openBrushMenuAt(event.clientX, event.clientY);
 }
 
 function setBrushSize(value: number) {
@@ -648,6 +694,7 @@ function setupMask(image: ImageBitmap | null) {
   interaction = 'idle';
   activePointer = null;
   activePointers.clear();
+  clearLongPress();
   rectStart = null;
   rectEnd = null;
   lastPoint = null;
@@ -726,6 +773,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (rafId) cancelAnimationFrame(rafId);
+  clearLongPress();
   const container = containerRef.value;
   container?.removeEventListener('wheel', onWheel);
   resizeObserver?.disconnect();
