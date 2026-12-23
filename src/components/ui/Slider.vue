@@ -14,9 +14,9 @@ const props = withDefaults(
 
 const emit = defineEmits<{ 'update:modelValue': [value: number] }>();
 
-function onUpdate(value: number | number[]) {
-  const next = Array.isArray(value) ? value[0] : value;
-  emit('update:modelValue', next);
+function onUpdate(value: number[] | undefined) {
+  if (!value?.length) return;
+  emit('update:modelValue', value[0]);
 }
 </script>
 

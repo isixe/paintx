@@ -148,7 +148,7 @@ async function refreshCacheInfo() {
       if (task.status === 'downloading') return;
       try {
         const info = await inspectCachedModel(model);
-        if (task.status === 'downloading') return;
+        if (isTaskDownloading(task)) return;
         if (info) {
           task.cached = true;
           task.bytes = info.bytes;
@@ -173,6 +173,11 @@ async function refreshCacheInfo() {
 function progressPercent(task: ModelTask): number {
   if (!task.total) return 0;
   return Math.min(100, Math.round((task.loaded / task.total) * 100));
+}
+
+/** Re-checked as a predicate so reactive updates during awaits are not narrowed away. */
+function isTaskDownloading(task: ModelTask): boolean {
+  return task.status === 'downloading';
 }
 
 function handleSetDefaultModel(model: ModelDescriptor) {
