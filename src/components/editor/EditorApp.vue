@@ -670,20 +670,20 @@ onBeforeUnmount(() => {
 
         <div
           v-if="processing"
-          class="absolute inset-0 z-20 flex items-center justify-center bg-background/45 backdrop-blur-[2px]"
+          class="absolute inset-0 z-20 flex items-center justify-center bg-black/50 backdrop-blur-[2px]"
         >
           <div class="flex flex-col items-center gap-3 px-6 py-5 text-center">
             <span class="relative flex size-11 items-center justify-center">
               <span
-                class="absolute inset-0 animate-spin rounded-full border-2 border-primary/20 border-t-primary"
+                class="absolute inset-0 animate-spin rounded-full border-2 border-green-300/25 border-t-green-300"
               />
-              <Sparkles class="size-4 text-primary" />
+              <Sparkles class="size-4 text-green-300" />
             </span>
             <div class="space-y-1">
-              <p class="text-sm font-medium">
+              <p class="text-sm font-medium text-white">
                 {{ stage === 'inference' ? t('processingInference') : t('processingPrepare') }}
               </p>
-              <p class="text-xs text-muted-foreground">
+              <p class="text-xs text-white/70">
                 {{ stage === 'inference' ? t('processingInferenceDesc') : t('processingPrepareDesc') }}
               </p>
             </div>
