@@ -1,12 +1,20 @@
 import { ORT_ASSET_BASE } from './config';
 import { getLocale, t } from './i18n';
 
+export type InferenceProvider = 'webgpu' | 'wasm';
+
 interface WorkerReady {
   type: 'ready';
   inputName: string;
   outputName: string;
   threads: number;
   isolated: boolean;
+  provider: InferenceProvider;
+}
+
+interface WorkerProvider {
+  type: 'provider';
+  provider: InferenceProvider;
 }
 
 interface WorkerResult {
@@ -23,7 +31,7 @@ interface WorkerError {
   stack?: string;
 }
 
-type WorkerMessage = WorkerReady | WorkerResult | WorkerError;
+type WorkerMessage = WorkerReady | WorkerProvider | WorkerResult | WorkerError;
 
 export function detectThreads(): number {
   if (typeof navigator === 'undefined') return 1;
@@ -36,7 +44,11 @@ export class Inpainter {
   private worker: Worker | null = null;
   private nextId = 1;
   private ready = false;
-  private info: { threads: number; isolated: boolean } = { threads: 1, isolated: false };
+  private info: { threads: number; isolated: boolean; provider: InferenceProvider } = {
+    threads: 1,
+    isolated: false,
+    provider: 'wasm',
+  };
   private pending = new Map<
     number,
     {
@@ -61,7 +73,12 @@ export class Inpainter {
     return this.info.isolated;
   }
 
-  init(model: ArrayBuffer): Promise<void> {
+  /** Execution provider actually in use after GPU fallback handling. */
+  get provider() {
+    return this.info.provider;
+  }
+
+  init(model: ArrayBuffer, options: { gpu?: boolean } = {}): Promise<void> {
     this.dispose();
     this.ready = false;
 
@@ -81,9 +98,17 @@ export class Inpainter {
       const message = event.data;
       if (message.type === 'ready') {
         this.ready = true;
-        this.info = { threads: message.threads, isolated: message.isolated };
+        this.info = {
+          threads: message.threads,
+          isolated: message.isolated,
+          provider: message.provider,
+        };
         this.initWaiter?.resolve();
         this.initWaiter = null;
+        return;
+      }
+      if (message.type === 'provider') {
+        this.info = { ...this.info, provider: message.provider };
         return;
       }
       if (message.type === 'result') {
@@ -128,6 +153,7 @@ export class Inpainter {
         wasmPaths: new URL(ORT_ASSET_BASE, location.origin).href,
         numThreads: threads,
         locale: getLocale(),
+        gpu: options.gpu === true,
       },
       [model],
     );

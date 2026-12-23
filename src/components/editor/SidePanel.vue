@@ -5,6 +5,7 @@ import { CircleExclamationPoint, Download, ImagePlus, LoaderCircle, Sparkles, Tr
 import Button from '@/components/ui/Button.vue';
 import Select from '@/components/ui/Select.vue';
 import Slider from '@/components/ui/Slider.vue';
+import Switch from '@/components/ui/Switch.vue';
 import { MODELS, getModelById } from '@/lib/config';
 import { formatBytes } from '@/lib/image';
 import { inspectCachedModel } from '@/lib/model';
@@ -23,6 +24,8 @@ const props = defineProps<{
   modelProgress: number;
   modelProgressLabel: string;
   lastInferenceMs: number | null;
+  gpuEnabled: boolean;
+  gpuStatus: string | null;
 }>();
 
 const emit = defineEmits<{
@@ -32,6 +35,7 @@ const emit = defineEmits<{
   retryModel: [];
   clearMask: [];
   upload: [];
+  toggleGpu: [enabled: boolean];
 }>();
 
 const feather = defineModel<number>('feather', { required: true });
@@ -190,6 +194,22 @@ function onFormatChange(value: string) {
           <span>{{ t('sideLastInference') }}</span>
           <span class="tabular text-foreground/85"> {{ (props.lastInferenceMs / 1000).toFixed(1) }} s </span>
         </div>
+      </section>
+
+      <section class="space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0 space-y-0.5">
+            <span class="block text-[12px] text-muted-foreground">{{ t('sideGpu') }}</span>
+            <p class="text-[11px] leading-relaxed text-muted-foreground/80">{{ t('sideGpuDesc') }}</p>
+          </div>
+          <Switch
+            :model-value="props.gpuEnabled"
+            :disabled="props.processing"
+            :aria-label="t('sideGpu')"
+            @update:model-value="emit('toggleGpu', $event)"
+          />
+        </div>
+        <p v-if="props.gpuStatus" class="text-[11px] text-muted-foreground">{{ props.gpuStatus }}</p>
       </section>
 
       <section class="space-y-4">

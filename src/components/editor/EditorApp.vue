@@ -24,10 +24,11 @@ import GithubIcon from '@/components/ui/GithubIcon.vue';
 import LanguageMenu from '@/components/ui/LanguageMenu.vue';
 import { cn } from '@/lib/cn';
 import { ACCEPTED_IMAGE_TYPES, DEFAULT_MODEL_ID, MODELS, getModelById } from '@/lib/config';
+import { gpuAcceleration, initGpuAcceleration, setGpuAcceleration } from '@/lib/acceleration';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
 import { initLocale, t } from '@/lib/i18n';
 import { canvasToBlob, downloadBlob, extensionFor, formatBytes, loadImageFile } from '@/lib/image';
-import { Inpainter, detectThreads } from '@/lib/inpainter';
+import { Inpainter, detectThreads, type InferenceProvider } from '@/lib/inpainter';
 import { initialModelId, loadModelBuffer, persistSelectedModelId } from '@/lib/model';
 import { inpaintImage } from '@/lib/pipeline';
 import { initTheme, theme, toggleTheme } from '@/lib/theme';
@@ -71,6 +72,7 @@ const selectedModelId = ref(DEFAULT_MODEL_ID);
 const selectedModel = computed(() => getModelById(selectedModelId.value));
 const threadCount = ref(detectThreads());
 const isolated = ref(typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated);
+const provider = ref<InferenceProvider>('wasm');
 
 const processing = ref(false);
 const stage = ref<'prepare' | 'inference' | null>(null);
@@ -156,12 +158,16 @@ async function runModelLoad(loader: ModelLoader): Promise<void> {
     modelProgressRatio.value = 1;
     modelProgress.label = t('progressInitWasm');
 
-    await inpainter.init(result.buffer);
+    await inpainter.init(result.buffer, { gpu: gpuAcceleration.value });
     if (token !== modelToken) return;
 
     modelStatus.state = 'ready';
+    provider.value = inpainter.provider;
     threadCount.value = inpainter.threadCount;
     isolated.value = inpainter.isolated;
+    if (gpuAcceleration.value && inpainter.provider === 'wasm') {
+      showToast(t('toastGpuFallback'), 'info');
+    }
   } catch (error) {
     if (token !== modelToken) return;
     modelStatus.state = 'error';
@@ -218,6 +224,27 @@ async function handleSelectModel(id: string) {
   } catch (error) {
     showToast(t('toastModelLoadFailed', { error: errorMessage(error) }), 'error');
   }
+}
+
+/** Re-create the inference session so a manual GPU toggle takes effect. */
+async function handleToggleGpu(enabled: boolean) {
+  if (processing.value) {
+    showToast(t('toastProcessingWait'), 'error');
+    return;
+  }
+  if (enabled === gpuAcceleration.value) return;
+  setGpuAcceleration(enabled);
+  try {
+    await ensureModel(true);
+  } catch {
+    return; // load errors are already reported by runModelLoad
+  }
+  if (enabled && provider.value === 'webgpu') {
+    showToast(t('toastGpuOn'), 'success');
+  } else if (!enabled) {
+    showToast(t('toastCpuOn'), 'success');
+  }
+  // When enabled but provider stayed 'wasm', runModelLoad already showed the fallback toast.
 }
 
 function openFilePicker() {
@@ -349,6 +376,7 @@ async function handleProcess() {
 
   processing.value = true;
   stage.value = 'prepare';
+  const providerBefore = provider.value;
 
   try {
     const base = displayImage.value;
@@ -380,6 +408,11 @@ async function handleProcess() {
   } finally {
     processing.value = false;
     stage.value = null;
+    if (providerBefore === 'webgpu' && inpainter.provider === 'wasm') {
+      // The worker fell back to CPU mid-run after a GPU failure.
+      provider.value = 'wasm';
+      showToast(t('toastGpuFallback'), 'info');
+    }
   }
 }
 
@@ -424,9 +457,17 @@ const modelBadge = computed(() => {
   return { text: t('modelBadgeIdle'), dot: 'bg-muted-foreground/50', tone: 'text-muted-foreground' };
 });
 
+const gpuStatusText = computed(() => {
+  if (modelStatus.state !== 'ready') return null;
+  return provider.value === 'webgpu'
+    ? t('sideGpuActiveWebgpu')
+    : t('sideGpuActiveCpu', { count: threadCount.value });
+});
+
 onMounted(() => {
   initTheme();
   initLocale();
+  initGpuAcceleration();
   selectedModelId.value = initialModelId();
   window.addEventListener('paste', onPaste);
   window.addEventListener('dragover', preventWindowDrop);
@@ -658,11 +699,14 @@ onBeforeUnmount(() => {
           :model-progress="modelProgressRatio"
           :model-progress-label="modelProgress.label"
           :last-inference-ms="lastInferenceMs"
+          :gpu-enabled="gpuAcceleration"
+          :gpu-status="gpuStatusText"
           @process="handleProcess"
           @export-result="exportResult"
           @retry-model="handleReloadModel"
           @clear-mask="clearMask"
           @select-model="handleSelectModel"
+          @toggle-gpu="handleToggleGpu"
           @upload="openFilePicker"
         />
       </aside>
@@ -684,11 +728,14 @@ onBeforeUnmount(() => {
           :model-progress="modelProgressRatio"
           :model-progress-label="modelProgress.label"
           :last-inference-ms="lastInferenceMs"
+          :gpu-enabled="gpuAcceleration"
+          :gpu-status="gpuStatusText"
           @process="handleProcess"
           @export-result="exportResult"
           @retry-model="handleReloadModel"
           @clear-mask="clearMask"
           @select-model="handleSelectModel"
+          @toggle-gpu="handleToggleGpu"
           @upload="openFilePicker"
         />
       </div>
@@ -711,7 +758,7 @@ onBeforeUnmount(() => {
         </span>
         <span class="inline-flex items-center gap-1.5">
           <Cpu class="size-3" />
-          {{ t('footerThreads', { count: threadCount }) }}
+          {{ provider === 'webgpu' ? t('footerGpu') : t('footerThreads', { count: threadCount }) }}
         </span>
       </div>
     </footer>

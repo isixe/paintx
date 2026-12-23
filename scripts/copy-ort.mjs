@@ -13,7 +13,11 @@ if (!existsSync(distDir)) {
 
 mkdirSync(target, { recursive: true });
 
-const wanted = readdirSync(distDir).filter((file) => /^ort-wasm-simd-threaded\.(mjs|wasm)$/.test(file));
+// Both the plain WASM build and the JSEP build (required for the WebGPU
+// execution provider) must be present in public/ort.
+const wanted = readdirSync(distDir).filter((file) =>
+  /^ort-wasm-simd-threaded(\.jsep)?\.(mjs|wasm)$/.test(file),
+);
 if (wanted.length === 0) {
   console.error('Could not find ort-wasm-simd-threaded.{mjs,wasm} in node_modules.');
   process.exit(1);

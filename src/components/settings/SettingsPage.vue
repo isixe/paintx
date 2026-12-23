@@ -18,6 +18,7 @@ import {
   Sparkles,
   Sun,
   Trash,
+  Zap,
 } from '@lucide/vue';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
@@ -25,6 +26,8 @@ import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
 import GithubIcon from '@/components/ui/GithubIcon.vue';
 import LanguageMenu from '@/components/ui/LanguageMenu.vue';
 import { buttonVariants } from '@/components/ui/button-variants';
+import Switch from '@/components/ui/Switch.vue';
+import { gpuAcceleration, initGpuAcceleration, setGpuAcceleration } from '@/lib/acceleration';
 import { MODELS, getModelById, type ModelDescriptor } from '@/lib/config';
 import { cn } from '@/lib/cn';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
@@ -43,7 +46,7 @@ import { applyTheme, initTheme, theme, toggleTheme } from '@/lib/theme';
 import { appVersion } from '@/lib/version';
 import { navigate } from 'astro:transitions/client';
 
-type SectionId = 'model' | 'cache' | 'appearance' | 'about';
+type SectionId = 'model' | 'performance' | 'cache' | 'appearance' | 'about';
 
 const sections = computed(
   () =>
@@ -55,6 +58,14 @@ const sections = computed(
         heading: t('sectionModel'),
         intro: t('sectionModelIntro'),
         icon: Cpu,
+      },
+      {
+        id: 'performance',
+        label: t('sectionPerformance'),
+        description: t('sectionPerformanceDescription'),
+        heading: t('sectionPerformance'),
+        intro: t('sectionPerformanceIntro'),
+        icon: Zap,
       },
       {
         id: 'appearance',
@@ -185,6 +196,12 @@ function handleSetDefaultModel(model: ModelDescriptor) {
   defaultModelId.value = model.id;
   persistDefaultModelId(model.id);
   showToast(t('toastDefaultModelSet', { label: model.label }), 'success');
+}
+
+function handleToggleGpu(enabled: boolean) {
+  if (enabled === gpuAcceleration.value) return;
+  setGpuAcceleration(enabled);
+  showToast(enabled ? t('toastGpuOn') : t('toastCpuOn'), 'success');
 }
 
 function handleModelCardSelect(model: ModelDescriptor) {
@@ -344,6 +361,7 @@ async function handleClearCache() {
 onMounted(async () => {
   initTheme();
   initLocale();
+  initGpuAcceleration();
   await refreshCacheInfo();
   if (!selectedTask.value.cached) {
     void handleDownloadModel(selectedModel.value, { notify: false });
@@ -605,6 +623,42 @@ onBeforeUnmount(() => {
                   </div>
                 </li>
               </ul>
+            </div>
+
+            <div v-else-if="activeSection === 'performance'" class="space-y-6">
+              <section class="rounded-2xl border border-border/80 bg-card/40 p-4 sm:p-5">
+                <div class="flex items-start justify-between gap-4">
+                  <div class="flex min-w-0 items-start gap-3.5">
+                    <span
+                      class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-primary"
+                    >
+                      <Zap class="size-5" />
+                    </span>
+                    <div class="min-w-0 space-y-1">
+                      <h2 class="text-[14px] lg:text-sm font-semibold">
+                        {{ t('perfGpuHeading') }}
+                      </h2>
+                      <p class="text-[12px] lg:text-xs leading-relaxed text-muted-foreground">
+                        {{ t('perfGpuDescription') }}
+                      </p>
+                    </div>
+                  </div>
+                  <Switch
+                    :model-value="gpuAcceleration"
+                    class="mt-1 shrink-0"
+                    :aria-label="t('perfGpuHeading')"
+                    @update:model-value="handleToggleGpu"
+                  />
+                </div>
+                <p
+                  class="mt-4 rounded-lg bg-muted/40 px-3 py-2.5 text-[12px] lg:text-xs leading-relaxed text-muted-foreground"
+                >
+                  {{ gpuAcceleration ? t('perfGpuEnabledStatus') : t('perfGpuDisabledStatus') }}
+                </p>
+                <p class="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+                  {{ t('perfGpuNote') }}
+                </p>
+              </section>
             </div>
 
             <div v-else-if="activeSection === 'cache'" class="space-y-6">
