@@ -526,7 +526,7 @@ onBeforeUnmount(() => {
     <div class="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-visible">
       <div
         v-if="source"
-        class="z-10 flex shrink-0 items-center justify-center border-b border-border/70 bg-background/90 py-2 lg:absolute lg:inset-y-0 lg:left-3 lg:border-0 lg:bg-transparent lg:py-0"
+        class="z-10 flex shrink-0 items-center justify-center py-2 lg:absolute lg:inset-y-0 lg:left-3 lg:py-0"
       >
         <ToolRail
           :tool="tool"
