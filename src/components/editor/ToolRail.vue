@@ -42,7 +42,7 @@ function onSelect(value: ToolMode) {
 
 <template>
   <div
-    class="pointer-events-auto flex flex-row items-center gap-0.5 rounded-xl border border-border/80 bg-card/90 p-1.5 shadow-xl shadow-black/10 backdrop-blur-xl lg:flex-col dark:shadow-2xl dark:shadow-black/50"
+    class="pointer-events-auto flex flex-row items-center gap-0.5 lg:flex-col lg:rounded-xl lg:border lg:border-border/80 lg:bg-card/90 lg:p-1.5 lg:shadow-xl lg:shadow-black/10 lg:backdrop-blur-xl dark:lg:shadow-2xl dark:lg:shadow-black/50"
   >
     <Tooltip v-for="item in tools" :key="item.value" :content="item.label" side="left">
       <button
