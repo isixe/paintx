@@ -14,6 +14,8 @@ const isolationHeaders = {
 
 export default defineConfig({
   integrations: [vue()],
+  // Prefetch linked pages on hover so route switches feel instant.
+  prefetch: true,
   vite: {
     plugins: [tailwindcss(), vueDevTools()],
     resolve: {

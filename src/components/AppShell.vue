@@ -25,8 +25,10 @@ function syncView() {
   view.value = viewFromLocation();
 }
 
+document.addEventListener('astro:before-swap', syncView);
 document.addEventListener('astro:after-swap', syncView);
 onBeforeUnmount(() => {
+  document.removeEventListener('astro:before-swap', syncView);
   document.removeEventListener('astro:after-swap', syncView);
 });
 </script>
