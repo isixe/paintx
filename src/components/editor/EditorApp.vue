@@ -5,7 +5,6 @@ import {
   CircleExclamationPoint,
   Cpu,
   Eye,
-  ImagePlus,
   Info,
   LoaderCircle,
   Moon,
@@ -20,7 +19,6 @@ import EmptyState from '@/components/editor/EmptyState.vue';
 import SidePanel from '@/components/editor/SidePanel.vue';
 import ToolRail from '@/components/editor/ToolRail.vue';
 import CanvasStage from '@/components/editor/CanvasStage.vue';
-import Button from '@/components/ui/Button.vue';
 import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
 import GithubIcon from '@/components/ui/GithubIcon.vue';
 import LanguageMenu from '@/components/ui/LanguageMenu.vue';
@@ -506,11 +504,6 @@ onBeforeUnmount(() => {
           <Settings2 class="size-3.5 text-muted-foreground" />
         </a>
 
-        <Button v-if="source" size="sm" @click="openFilePicker">
-          <ImagePlus class="size-4" />
-          <span class="hidden sm:inline">{{ t('changeImage') }}</span>
-        </Button>
-
         <a
           href="https://github.com/isixe/paintx"
           target="_blank"
@@ -670,6 +663,7 @@ onBeforeUnmount(() => {
           @retry-model="handleReloadModel"
           @clear-mask="clearMask"
           @select-model="handleSelectModel"
+          @upload="openFilePicker"
         />
       </aside>
 
@@ -695,6 +689,7 @@ onBeforeUnmount(() => {
           @retry-model="handleReloadModel"
           @clear-mask="clearMask"
           @select-model="handleSelectModel"
+          @upload="openFilePicker"
         />
       </div>
     </div>

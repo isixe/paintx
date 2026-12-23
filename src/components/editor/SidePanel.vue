@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
 import { computed, onMounted, ref, watch } from 'vue';
-import { CircleExclamationPoint, Download, LoaderCircle, Sparkles, Trash } from '@lucide/vue';
+import { CircleExclamationPoint, Download, ImagePlus, LoaderCircle, Sparkles, Trash } from '@lucide/vue';
 import Button from '@/components/ui/Button.vue';
 import Select from '@/components/ui/Select.vue';
 import Slider from '@/components/ui/Slider.vue';
@@ -31,6 +31,7 @@ const emit = defineEmits<{
   selectModel: [id: string];
   retryModel: [];
   clearMask: [];
+  upload: [];
 }>();
 
 const feather = defineModel<number>('feather', { required: true });
@@ -111,6 +112,15 @@ function onFormatChange(value: string) {
         <LoaderCircle v-if="props.processing" class="size-4 animate-spin" />
         <Sparkles v-else class="size-4" />
         <span class="truncate">{{ processLabel }}</span>
+      </Button>
+      <Button
+        variant="outline"
+        class="w-full text-[14px]"
+        :disabled="props.processing"
+        @click="emit('upload')"
+      >
+        <ImagePlus class="size-3.5" />
+        {{ t('reupload') }}
       </Button>
       <Button
         variant="outline"
