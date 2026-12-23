@@ -9,15 +9,19 @@ import {
   Cpu,
   Database,
   Download,
+  ExternalLink,
   HardDrive,
   Info,
   LoaderCircle,
   Moon,
+  Package,
   Palette,
   RefreshCw,
+  ShieldCheck,
   Sparkles,
   Sun,
   Trash,
+  UserRound,
   Zap,
 } from '@lucide/vue';
 import Badge from '@/components/ui/Badge.vue';
@@ -393,9 +397,9 @@ onBeforeUnmount(() => {
           </div>
           <div class="min-w-0 leading-tight">
             <div class="flex items-center gap-1.5">
-              <span class="truncate text-[14px] lg:text-sm font-semibold tracking-tight">PaintX</span>
+              <span class="truncate text-[15px] font-semibold tracking-tight">PaintX</span>
             </div>
-            <p class="hidden truncate text-[11px] lg:text-[13px] text-muted-foreground sm:block">
+            <p class="hidden truncate text-[12px] text-muted-foreground sm:block">
               {{ t('appSubtitle') }}
             </p>
           </div>
@@ -418,9 +422,7 @@ onBeforeUnmount(() => {
 
         <a
           href="/"
-          :class="
-            cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5 text-[10px] lg:text-[12px]')
-          "
+          :class="cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5 text-[12px]')"
           :aria-label="t('backToEditor')"
         >
           <ArrowLeft class="size-4" />
@@ -448,10 +450,10 @@ onBeforeUnmount(() => {
         >
           <div class="flex min-w-0 flex-col gap-3 p-3 sm:p-4 lg:flex-1 lg:gap-5 lg:p-5">
             <div class="hidden min-w-0 lg:block">
-              <p class="text-[14px] lg:text-sm font-semibold tracking-tight">
+              <p class="text-[15px] font-semibold tracking-tight">
                 {{ t('settingsTitle') }}
               </p>
-              <p class="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+              <p class="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">
                 {{ t('settingsSidebarDescription') }}
               </p>
             </div>
@@ -467,7 +469,7 @@ onBeforeUnmount(() => {
                 :aria-current="activeSection === section.id ? 'page' : undefined"
                 :class="
                   cn(
-                    'group flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[12px] lg:text-[14px] transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none lg:w-full lg:gap-3',
+                    'group flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[15px] transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none lg:w-full lg:gap-3',
                     activeSection === section.id
                       ? 'bg-primary/10 text-foreground ring-1 ring-primary/25'
                       : 'text-muted-foreground hover:bg-accent hover:text-foreground',
@@ -484,12 +486,10 @@ onBeforeUnmount(() => {
                       : 'text-muted-foreground group-hover:text-foreground'
                   "
                 />
-                <span class="text-[12px] lg:text-[14px] font-medium whitespace-nowrap lg:hidden">{{
-                  section.label
-                }}</span>
+                <span class="text-[15px] font-medium whitespace-nowrap lg:hidden">{{ section.label }}</span>
                 <span class="hidden min-w-0 flex-col lg:flex">
                   <span class="font-medium">{{ section.label }}</span>
-                  <span class="truncate text-[11px] text-muted-foreground">{{ section.description }}</span>
+                  <span class="truncate text-[12px] text-muted-foreground">{{ section.description }}</span>
                 </span>
               </button>
             </nav>
@@ -499,10 +499,10 @@ onBeforeUnmount(() => {
         <main class="min-h-0 min-w-0 flex-1 overflow-y-auto">
           <div class="mx-auto w-full max-w-3xl p-4 sm:p-6 lg:p-8">
             <header class="mb-6 space-y-1.5">
-              <h1 class="text-[18px] font-semibold tracking-tight sm:text-[20px] lg:text-xl">
+              <h1 class="text-[15px] font-semibold tracking-tight">
                 {{ activeMeta.heading }}
               </h1>
-              <p class="max-w-2xl text-[14px] lg:text-sm leading-relaxed text-muted-foreground">
+              <p class="max-w-2xl text-[12px] leading-relaxed text-muted-foreground">
                 {{ activeMeta.intro }}
               </p>
             </header>
@@ -521,10 +521,8 @@ onBeforeUnmount(() => {
                   @click="handleModelCardSelect(model)"
                 >
                   <div class="min-w-0 flex-1">
-                    <span class="block text-[12px] lg:text-xs font-medium text-foreground">{{
-                      model.label
-                    }}</span>
-                    <span class="mt-1 block text-[11px] lg:text-[13px] leading-relaxed text-muted-foreground">
+                    <span class="block text-[15px] font-medium text-foreground">{{ model.label }}</span>
+                    <span class="mt-1 block text-[12px] leading-relaxed text-muted-foreground">
                       {{ model.id === 'lama-512-fp16' ? t('modelDescFp16') : t('modelDescInt8') }}
                     </span>
                     <div
@@ -536,9 +534,7 @@ onBeforeUnmount(() => {
                       aria-valuemax="100"
                       :aria-valuenow="progressPercent(modelTasks[model.id])"
                     >
-                      <div
-                        class="flex items-center justify-between gap-2 text-[11px] lg:text-[13px] text-muted-foreground"
-                      >
+                      <div class="flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
                         <span class="tabular">
                           {{ formatBytes(modelTasks[model.id].loaded) }} /
                           {{ formatBytes(modelTasks[model.id].total) }}
@@ -556,7 +552,7 @@ onBeforeUnmount(() => {
                         />
                       </div>
                     </div>
-                    <p v-else class="mt-2 text-[11px] lg:text-[13px] text-muted-foreground">
+                    <p v-else class="mt-2 text-[12px] text-muted-foreground">
                       {{
                         formatBytes(
                           modelTasks[model.id].cached ? modelTasks[model.id].bytes : model.expectedBytes,
@@ -635,10 +631,10 @@ onBeforeUnmount(() => {
                       <Zap class="size-5" />
                     </span>
                     <div class="min-w-0 space-y-1">
-                      <h2 class="text-[14px] lg:text-sm font-semibold">
+                      <h2 class="text-[15px] font-medium">
                         {{ t('perfGpuHeading') }}
                       </h2>
-                      <p class="text-[12px] lg:text-xs leading-relaxed text-muted-foreground">
+                      <p class="text-[12px] leading-relaxed text-muted-foreground">
                         {{ t('perfGpuDescription') }}
                       </p>
                     </div>
@@ -664,7 +660,7 @@ onBeforeUnmount(() => {
                     </span>
                     <div class="min-w-0 space-y-1">
                       <div class="flex flex-wrap items-center gap-2">
-                        <h2 class="text-[14px] lg:text-sm font-semibold">
+                        <h2 class="text-[15px] font-medium">
                           {{ t('cacheHeading') }}
                         </h2>
                         <Badge :variant="cachedModels.length ? 'success' : 'outline'">
@@ -675,13 +671,13 @@ onBeforeUnmount(() => {
                           }}
                         </Badge>
                       </div>
-                      <p class="text-[12px] lg:text-xs leading-relaxed text-muted-foreground">
+                      <p class="text-[12px] leading-relaxed text-muted-foreground">
                         {{ t('cacheDescription') }}
                       </p>
                     </div>
                   </div>
                   <span
-                    class="shrink-0 rounded-full border border-border px-2 py-0.5 text-[11px] lg:text-[13px] tabular text-muted-foreground"
+                    class="shrink-0 rounded-full border border-border px-2 py-0.5 text-[12px] tabular text-muted-foreground"
                   >
                     {{ cachedModels.length ? cacheBytes : '0 B' }}
                   </span>
@@ -711,7 +707,7 @@ onBeforeUnmount(() => {
                 </div>
 
                 <p
-                  class="mt-3 rounded-lg bg-muted/40 px-3 py-2.5 text-[12px] lg:text-xs leading-relaxed text-muted-foreground"
+                  class="mt-3 rounded-lg bg-muted/40 px-3 py-2.5 text-[12px] leading-relaxed text-muted-foreground"
                 >
                   {{
                     cachedModels.length
@@ -722,25 +718,19 @@ onBeforeUnmount(() => {
               </section>
 
               <section class="rounded-2xl border border-border/80 bg-card/40 p-4 sm:p-5">
-                <h2 class="text-[14px] lg:text-sm font-semibold">
+                <h2 class="text-[15px] font-medium">
                   {{ t('spaceHeading') }}
                 </h2>
                 <ul class="mt-3 space-y-2.5">
-                  <li
-                    class="flex items-start gap-2.5 text-[12px] lg:text-xs leading-relaxed text-muted-foreground"
-                  >
+                  <li class="flex items-start gap-2.5 text-[12px] leading-relaxed text-muted-foreground">
                     <Check class="mt-0.5 size-3.5 shrink-0 text-primary" />
                     <span>{{ t('spaceItem1') }}</span>
                   </li>
-                  <li
-                    class="flex items-start gap-2.5 text-[12px] lg:text-xs leading-relaxed text-muted-foreground"
-                  >
+                  <li class="flex items-start gap-2.5 text-[12px] leading-relaxed text-muted-foreground">
                     <Check class="mt-0.5 size-3.5 shrink-0 text-primary" />
                     <span>{{ t('spaceItem2') }}</span>
                   </li>
-                  <li
-                    class="flex items-start gap-2.5 text-[12px] lg:text-xs leading-relaxed text-muted-foreground"
-                  >
+                  <li class="flex items-start gap-2.5 text-[12px] leading-relaxed text-muted-foreground">
                     <Check class="mt-0.5 size-3.5 shrink-0 text-primary" />
                     <span>{{ t('spaceItem3') }}</span>
                   </li>
@@ -764,7 +754,7 @@ onBeforeUnmount(() => {
                   @click="applyTheme('light')"
                 >
                   <div class="flex items-center justify-between gap-3">
-                    <span class="flex items-center gap-2 text-[14px] lg:text-sm font-medium">
+                    <span class="flex items-center gap-2 text-[15px] font-medium">
                       <Sun class="size-4 text-primary" />
                       {{ t('lightMode') }}
                     </span>
@@ -775,7 +765,7 @@ onBeforeUnmount(() => {
                       <Check class="size-3" />
                     </span>
                   </div>
-                  <p class="mt-2 text-[12px] lg:text-xs leading-relaxed text-muted-foreground">
+                  <p class="mt-2 text-[12px] leading-relaxed text-muted-foreground">
                     {{ t('lightModeDescription') }}
                   </p>
                   <div class="mt-4 grid grid-cols-4 gap-1.5" aria-hidden="true">
@@ -800,7 +790,7 @@ onBeforeUnmount(() => {
                   @click="applyTheme('dark')"
                 >
                   <div class="flex items-center justify-between gap-3">
-                    <span class="flex items-center gap-2 text-[14px] lg:text-sm font-medium">
+                    <span class="flex items-center gap-2 text-[15px] font-medium">
                       <Moon class="size-4 text-primary" />
                       {{ t('darkMode') }}
                     </span>
@@ -811,7 +801,7 @@ onBeforeUnmount(() => {
                       <Check class="size-3" />
                     </span>
                   </div>
-                  <p class="mt-2 text-[12px] lg:text-xs leading-relaxed text-muted-foreground">
+                  <p class="mt-2 text-[12px] leading-relaxed text-muted-foreground">
                     {{ t('darkModeDescription') }}
                   </p>
                   <div class="mt-4 grid grid-cols-4 gap-1.5" aria-hidden="true">
@@ -831,10 +821,10 @@ onBeforeUnmount(() => {
                     <Palette class="size-4" />
                   </span>
                   <div class="space-y-1">
-                    <h2 class="text-[14px] lg:text-sm font-semibold">
+                    <h2 class="text-[15px] font-medium">
                       {{ t('themePreference') }}
                     </h2>
-                    <p class="text-[12px] lg:text-xs leading-relaxed text-muted-foreground">
+                    <p class="text-[12px] leading-relaxed text-muted-foreground">
                       {{ t('themePreferenceDescription') }}
                     </p>
                   </div>
@@ -843,10 +833,10 @@ onBeforeUnmount(() => {
                   class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/50 px-3.5 py-3"
                 >
                   <div>
-                    <p class="text-[12px] lg:text-xs font-medium">
+                    <p class="text-[12px] font-medium">
                       {{ t('currentTheme') }}
                     </p>
-                    <p class="mt-0.5 text-[11px] lg:text-[13px] text-muted-foreground">
+                    <p class="mt-0.5 text-[12px] text-muted-foreground">
                       {{ theme === 'dark' ? t('darkMode') : t('lightMode') }}
                     </p>
                   </div>
@@ -859,30 +849,76 @@ onBeforeUnmount(() => {
               </section>
             </div>
 
-            <div v-else class="space-y-6">
-              <section class="rounded-2xl border border-border/80 bg-card/40 p-4 sm:p-5">
-                <div class="flex items-start gap-3.5">
-                  <span
-                    class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted/70 text-muted-foreground"
-                  >
-                    <Info class="size-4" />
-                  </span>
-                  <div class="min-w-0 space-y-1">
-                    <h2 class="text-[14px] lg:text-sm font-semibold">{{ t('sectionAbout') }}</h2>
-                    <p class="text-[12px] lg:text-xs leading-relaxed text-muted-foreground">
-                      {{ t('sectionAboutIntro') }}
-                    </p>
-                  </div>
-                </div>
-                <div
-                  class="mt-4 flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/50 px-3.5 py-3"
+            <div v-else class="space-y-4">
+              <a
+                href="https://github.com/isixe/paintx"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex items-center gap-4 rounded-2xl border border-border/80 bg-card/40 p-4 transition hover:border-primary/40 hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:p-5"
+              >
+                <span
+                  class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground"
                 >
-                  <span class="text-[12px] lg:text-xs font-medium">{{ t('aboutVersion') }}</span>
-                  <span class="mt-0.5 text-[11px] lg:text-[13px] text-muted-foreground"
-                    >v{{ appVersion }}</span
-                  >
-                </div>
-              </section>
+                  <GithubIcon class="size-5" />
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-[15px] font-medium">
+                    {{ t('githubRepo') }}
+                  </span>
+                  <span class="mt-0.5 block truncate text-[12px] text-muted-foreground">
+                    github.com/isixe/paintx
+                  </span>
+                </span>
+                <ExternalLink class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </a>
+
+              <a
+                href="https://github.com/isixe"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex items-center gap-4 rounded-2xl border border-border/80 bg-card/40 p-4 transition hover:border-primary/40 hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:p-5"
+              >
+                <span
+                  class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground"
+                >
+                  <UserRound class="size-5" />
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-[15px] font-medium">
+                    {{ t('aboutAuthor') }}
+                  </span>
+                  <span class="mt-0.5 block text-[12px] text-muted-foreground"> isixe </span>
+                </span>
+                <ExternalLink class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </a>
+
+              <div class="flex items-center gap-4 rounded-2xl border border-border/80 bg-card/40 p-4 sm:p-5">
+                <span
+                  class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground"
+                >
+                  <Package class="size-5" />
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-[15px] font-medium">
+                    {{ t('aboutCurrentVersion') }}
+                  </span>
+                  <span class="mt-0.5 block text-[12px] text-muted-foreground"> v{{ appVersion }} </span>
+                </span>
+              </div>
+
+              <div class="flex items-center gap-4 rounded-2xl border border-border/80 bg-card/40 p-4 sm:p-5">
+                <span
+                  class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-muted-foreground"
+                >
+                  <ShieldCheck class="size-5" />
+                </span>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-[15px] font-medium">
+                    {{ t('aboutLicense') }}
+                  </span>
+                  <span class="mt-0.5 block text-[12px] text-muted-foreground"> MIT </span>
+                </span>
+              </div>
             </div>
           </div>
         </main>
@@ -902,7 +938,7 @@ onBeforeUnmount(() => {
       >
         <div
           v-if="toast"
-          class="flex items-center gap-2 rounded-full border border-border bg-card/95 px-4 py-2 text-[12px] lg:text-xs shadow-2xl backdrop-blur-xl"
+          class="flex items-center gap-2 rounded-full border border-border bg-card/95 px-4 py-2 text-[12px] shadow-2xl backdrop-blur-xl"
         >
           <CircleExclamationPoint v-if="toast.kind === 'error'" class="size-3.5 shrink-0 text-destructive" />
           <Check v-else-if="toast.kind === 'success'" class="size-3.5 shrink-0 text-success" />

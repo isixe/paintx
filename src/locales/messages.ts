@@ -188,7 +188,9 @@ const zh = {
   themePreferenceDescription:
     '当前选择会保存到当前浏览器的本地存储（paintx.theme），并在编辑器与设置页之间同步。也可以使用页面右上角的图标快速切换。',
   currentTheme: '当前主题',
-  aboutVersion: '版本',
+  aboutAuthor: '作者',
+  aboutCurrentVersion: '当前版本',
+  aboutLicense: '许可证',
 
   perfGpuHeading: 'GPU 加速',
   perfGpuDescription: '优先使用 WebGPU 执行模型推理，GPU 不可用时，会自动回退到多线程 CPU 并发推理。',
@@ -422,7 +424,9 @@ const en: Record<MessageKey, string> = {
   themePreferenceDescription:
     "Your choice is saved to this browser's local storage (paintx.theme) and synced between the editor and settings. You can also toggle it with the icon at the top right.",
   currentTheme: 'Current theme',
-  aboutVersion: 'Version',
+  aboutAuthor: 'Author',
+  aboutCurrentVersion: 'Current version',
+  aboutLicense: 'License',
 
   perfGpuHeading: 'GPU acceleration',
   perfGpuDescription:
