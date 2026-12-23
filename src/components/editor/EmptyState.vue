@@ -21,7 +21,7 @@ const emit = defineEmits<{ pick: [] }>();
 
       <button
         type="button"
-        class="group flex w-full flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-primary/50 bg-card/70 px-6 py-10 outline-none transition-all hover:border-primary hover:bg-primary/[0.06] focus-visible:ring-2 focus-visible:ring-ring/60"
+        class="group flex w-full flex-col items-center gap-3 rounded-[15px] border-2 border-dashed border-primary/50 bg-card/70 px-6 py-10 outline-none transition-all hover:border-primary hover:bg-primary/[0.06] focus-visible:ring-2 focus-visible:ring-ring/60"
         @click="emit('pick')"
       >
         <span
