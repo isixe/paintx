@@ -45,10 +45,12 @@ const brushMenu = ref<{ x: number; y: number } | null>(null);
 let cursor: { x: number; y: number } | null = null;
 let rafId = 0;
 
-type Interaction = 'idle' | 'paint' | 'pan';
+type Interaction = 'idle' | 'paint' | 'pan' | 'pinch';
 let interaction: Interaction = 'idle';
 let activePointer: number | null = null;
 let panStart = { x: 0, y: 0, panX: 0, panY: 0 };
+const activePointers = new Map<number, { x: number; y: number }>();
+let pinchStart = { dist: 1, midX: 0, midY: 0, zoom: 1, panX: 0, panY: 0 };
 let lastPoint: { x: number; y: number } | null = null;
 let rectStart: { x: number; y: number } | null = null;
 let rectEnd: { x: number; y: number } | null = null;
@@ -156,7 +158,11 @@ function render() {
   }
 
   const showBrushRing =
-    !props.busy && cursor && (props.tool === 'brush' || props.tool === 'erase') && interaction !== 'pan';
+    !props.busy &&
+    cursor &&
+    (props.tool === 'brush' || props.tool === 'erase') &&
+    interaction !== 'pan' &&
+    interaction !== 'pinch';
   if (showBrushRing && cursor) {
     const radius = Math.max(2.5, (props.brushSize * zoom.value) / 2);
     ctx.save();
@@ -205,6 +211,57 @@ function zoomBy(factor: number) {
   const container = containerRef.value;
   if (!container) return;
   zoomAround(zoom.value * factor, container.clientWidth / 2, container.clientHeight / 2);
+}
+
+/** Begin a two-finger pinch anchored at the current midpoint. */
+function startPinch() {
+  const [a, b] = [...activePointers.values()];
+  if (!a || !b) return;
+  const rect = canvasRef.value?.getBoundingClientRect();
+  const offsetX = rect?.left ?? 0;
+  const offsetY = rect?.top ?? 0;
+  interaction = 'pinch';
+  isPanning.value = false;
+  activePointer = null;
+  rectStart = null;
+  rectEnd = null;
+  lastPoint = null;
+  pinchStart = {
+    dist: Math.hypot(a.x - b.x, a.y - b.y) || 1,
+    midX: (a.x + b.x) / 2 - offsetX,
+    midY: (a.y + b.y) / 2 - offsetY,
+    zoom: zoom.value,
+    panX: panX.value,
+    panY: panY.value,
+  };
+  scheduleRender();
+}
+
+/** Zoom and pan so the pinched content stays anchored under the moving midpoint. */
+function applyPinch() {
+  const [a, b] = [...activePointers.values()];
+  const rect = canvasRef.value?.getBoundingClientRect();
+  if (!a || !b || !rect) return;
+  const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+  const midX = (a.x + b.x) / 2 - rect.left;
+  const midY = (a.y + b.y) / 2 - rect.top;
+  const next = clamp((pinchStart.zoom * dist) / pinchStart.dist, MIN_ZOOM, MAX_ZOOM);
+  const contentX = (pinchStart.midX - pinchStart.panX) / pinchStart.zoom;
+  const contentY = (pinchStart.midY - pinchStart.panY) / pinchStart.zoom;
+  zoom.value = next;
+  panX.value = midX - contentX * next;
+  panY.value = midY - contentY * next;
+  emitView();
+  scheduleRender();
+}
+
+/** Revert an in-progress stroke that was interrupted by a second finger. */
+function cancelStroke() {
+  rectStart = null;
+  rectEnd = null;
+  lastPoint = null;
+  strokeDirty = false;
+  void restoreFromHistory(cursorIndex.value);
 }
 
 function clearMaskInternal() {
@@ -303,6 +360,7 @@ function clearMask() {
   restoreToken += 1;
   interaction = 'idle';
   activePointer = null;
+  activePointers.clear();
   rectStart = null;
   rectEnd = null;
   lastPoint = null;
@@ -396,6 +454,20 @@ function onPointerDown(event: PointerEvent) {
   if (!canvas || !props.image) return;
   if (event.button !== 0 && event.button !== 1) return;
 
+  activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+  // A second finger always starts a pinch, interrupting any stroke or pan.
+  if (activePointers.size >= 2) {
+    try {
+      canvas.setPointerCapture(event.pointerId);
+    } catch {
+      /* ignore */
+    }
+    if (interaction === 'paint') cancelStroke();
+    startPinch();
+    return;
+  }
+
   const wantPan = event.button === 1 || props.tool === 'pan';
   if (!wantPan && props.busy) return;
 
@@ -434,6 +506,15 @@ function onPointerDown(event: PointerEvent) {
 function onPointerMove(event: PointerEvent) {
   const canvas = canvasRef.value;
   if (!canvas) return;
+
+  if (activePointers.has(event.pointerId)) {
+    activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  }
+
+  if (interaction === 'pinch') {
+    applyPinch();
+    return;
+  }
 
   const rect = canvas.getBoundingClientRect();
   cursor = { x: event.clientX - rect.left, y: event.clientY - rect.top };
@@ -486,7 +567,7 @@ function finishInteraction() {
 function onPointerUp(event: PointerEvent) {
   const canvas = canvasRef.value;
   if (!canvas) return;
-  if (activePointer !== null && event.pointerId !== activePointer) return;
+  activePointers.delete(event.pointerId);
   try {
     if (canvas.hasPointerCapture(event.pointerId)) {
       canvas.releasePointerCapture(event.pointerId);
@@ -494,6 +575,20 @@ function onPointerUp(event: PointerEvent) {
   } catch {
     /* ignore */
   }
+
+  if (interaction === 'pinch') {
+    // Lifted one finger: re-anchor or settle. The remaining finger never paints.
+    if (activePointers.size >= 2) {
+      startPinch();
+    } else {
+      interaction = 'idle';
+      isPanning.value = false;
+      scheduleRender();
+    }
+    return;
+  }
+
+  if (activePointer !== null && event.pointerId !== activePointer) return;
   finishInteraction();
 }
 
@@ -554,6 +649,7 @@ function setupMask(image: ImageBitmap | null) {
   restoreToken += 1;
   interaction = 'idle';
   activePointer = null;
+  activePointers.clear();
   rectStart = null;
   rectEnd = null;
   lastPoint = null;
