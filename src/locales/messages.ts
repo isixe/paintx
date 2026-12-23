@@ -191,11 +191,7 @@ const zh = {
   aboutVersion: '版本',
 
   perfGpuHeading: 'GPU 加速',
-  perfGpuDescription:
-    '优先使用 WebGPU 执行模型推理，速度通常显著快于 CPU。GPU 不可用或初始化失败时，会自动回退到多线程 CPU 并发推理。',
-  perfGpuEnabledStatus: '已开启：优先使用 WebGPU，失败时自动回退到 CPU 并发。',
-  perfGpuDisabledStatus: '已关闭：使用多线程 CPU 并发推理。',
-  perfGpuNote: '该偏好保存在本地存储（paintx.gpu），并在编辑器侧边栏与本页之间同步；下次推理时生效。',
+  perfGpuDescription: '优先使用 WebGPU 执行模型推理，GPU 不可用时，会自动回退到多线程 CPU 并发推理。',
 
   compareTitle: '修复前后对比',
   compareDescription: '拖动滑块，左右对比原始图片与修复结果。',
@@ -430,11 +426,7 @@ const en: Record<MessageKey, string> = {
 
   perfGpuHeading: 'GPU acceleration',
   perfGpuDescription:
-    'Prefer WebGPU for model inference, which is usually much faster than CPU. If the GPU is unavailable or fails to initialize, inference falls back to multithreaded CPU automatically.',
-  perfGpuEnabledStatus: 'On: prefer WebGPU, with automatic fallback to multithreaded CPU.',
-  perfGpuDisabledStatus: 'Off: use multithreaded CPU inference.',
-  perfGpuNote:
-    'This preference is stored in local storage (paintx.gpu) and stays in sync between the editor sidebar and this page; it applies to the next inference.',
+    'Prefer WebGPU for model inference. If the GPU is unavailable, inference falls back to multithreaded CPU automatically.',
 
   compareTitle: 'Before & after',
   compareDescription: 'Drag the slider to compare the original image with the result.',

@@ -650,14 +650,6 @@ onBeforeUnmount(() => {
                     @update:model-value="handleToggleGpu"
                   />
                 </div>
-                <p
-                  class="mt-4 rounded-lg bg-muted/40 px-3 py-2.5 text-[12px] lg:text-xs leading-relaxed text-muted-foreground"
-                >
-                  {{ gpuAcceleration ? t('perfGpuEnabledStatus') : t('perfGpuDisabledStatus') }}
-                </p>
-                <p class="mt-2 text-[11px] leading-relaxed text-muted-foreground">
-                  {{ t('perfGpuNote') }}
-                </p>
               </section>
             </div>
 
