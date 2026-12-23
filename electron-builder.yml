@@ -18,7 +18,13 @@ linux:
     - target: AppImage
       arch:
         - x64
+    - target: deb
+      arch:
+        - x64
+  maintainer: isixe <isixe@outlook.com>
   category: Graphics
+deb:
+  artifactName: PaintX-${version}-${arch}.deb
 mac:
   target:
     - target: dmg

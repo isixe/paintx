@@ -17,7 +17,7 @@ jobs:
           - os: windows-latest
             args: --win portable
           - os: ubuntu-latest
-            args: --linux AppImage
+            args: --linux AppImage deb
           - os: macos-latest
             args: --mac dmg
     runs-on: ${{ matrix.os }}
