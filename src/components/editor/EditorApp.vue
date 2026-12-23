@@ -45,7 +45,8 @@ const resultBitmap = shallowRef<ImageBitmap | null>(null);
 const showOriginal = ref(false);
 
 const tool = ref<ToolMode>('brush');
-const brushSize = ref(40);
+// Mobile viewports switch at the lg breakpoint; touch screens need a larger brush.
+const brushSize = ref(window.matchMedia('(max-width: 1023.98px)').matches ? 100 : 40);
 const featherPx = ref(0);
 const outputFormat = ref<string>('image/png');
 const quality = ref(92);
