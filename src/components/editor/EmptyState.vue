@@ -32,7 +32,7 @@ const emit = defineEmits<{ pick: [] }>();
         <span class="space-y-1">
           <span class="block text-sm font-medium">
             {{ t('emptyDropPrefix') }}
-            <span class="text-primary group-hover:underline">{{ t('emptyDropAction') }}</span>
+            <span class="text-primary">{{ t('emptyDropAction') }}</span>
           </span>
           <span class="block text-xs text-muted-foreground">
             {{ t('emptyFormats') }}
