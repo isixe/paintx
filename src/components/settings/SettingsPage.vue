@@ -18,17 +18,18 @@ import {
   Package,
   Palette,
   RefreshCw,
+  Settings2,
   ShieldCheck,
   Sun,
   Trash,
   UserRound,
   Zap,
 } from '@lucide/vue';
+import AppHeader from '@/components/AppHeader.vue';
 import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
 import GithubIcon from '@/components/ui/GithubIcon.vue';
-import LanguageMenu from '@/components/ui/LanguageMenu.vue';
 import { buttonVariants } from '@/components/ui/button-variants';
 import Slider from '@/components/ui/Slider.vue';
 import Switch from '@/components/ui/Switch.vue';
@@ -55,56 +56,72 @@ import {
   readDefaultModelId,
 } from '@/lib/model';
 import { applyTheme, initTheme, theme, toggleTheme } from '@/lib/theme';
+import {
+  checkUpdatesOnStartup,
+  initCheckUpdatesOnStartup,
+  isDesktopApp,
+  setCheckUpdatesOnStartup,
+} from '@/lib/update-check';
 import { appVersion } from '@/lib/version';
 import { navigate } from 'astro:transitions/client';
 
-type SectionId = 'model' | 'performance' | 'cache' | 'appearance' | 'about';
+type SectionId = 'general' | 'model' | 'performance' | 'cache' | 'appearance' | 'about';
 
-const sections = computed(
-  () =>
-    [
-      {
-        id: 'model',
-        label: t('sectionModel'),
-        description: t('sectionModelDescription'),
-        heading: t('sectionModel'),
-        intro: t('sectionModelIntro'),
-        icon: Cpu,
-      },
-      {
-        id: 'performance',
-        label: t('sectionPerformance'),
-        description: t('sectionPerformanceDescription'),
-        heading: t('sectionPerformance'),
-        intro: t('sectionPerformanceIntro'),
-        icon: Zap,
-      },
-      {
-        id: 'appearance',
-        label: t('sectionAppearance'),
-        description: t('sectionAppearanceDescription'),
-        heading: t('sectionAppearance'),
-        intro: t('sectionAppearanceIntro'),
-        icon: Palette,
-      },
-      {
-        id: 'cache',
-        label: t('sectionCache'),
-        description: t('sectionCacheDescription'),
-        heading: t('sectionCache'),
-        intro: t('sectionCacheIntro'),
-        icon: HardDrive,
-      },
-      {
-        id: 'about',
-        label: t('sectionAbout'),
-        description: t('sectionAboutDescription'),
-        heading: t('sectionAbout'),
-        intro: t('sectionAboutIntro'),
-        icon: Info,
-      },
-    ] as const,
-);
+const isDesktop = isDesktopApp();
+
+const sections = computed(() => {
+  const allSections = [
+    {
+      id: 'model' as const,
+      label: t('sectionModel'),
+      description: t('sectionModelDescription'),
+      heading: t('sectionModel'),
+      intro: t('sectionModelIntro'),
+      icon: Cpu,
+    },
+    {
+      id: 'performance' as const,
+      label: t('sectionPerformance'),
+      description: t('sectionPerformanceDescription'),
+      heading: t('sectionPerformance'),
+      intro: t('sectionPerformanceIntro'),
+      icon: Zap,
+    },
+    {
+      id: 'general' as const,
+      label: t('sectionGeneral'),
+      description: t('sectionGeneralDescription'),
+      heading: t('sectionGeneral'),
+      intro: t('sectionGeneralIntro'),
+      icon: Settings2,
+    },
+    {
+      id: 'appearance' as const,
+      label: t('sectionAppearance'),
+      description: t('sectionAppearanceDescription'),
+      heading: t('sectionAppearance'),
+      intro: t('sectionAppearanceIntro'),
+      icon: Palette,
+    },
+    {
+      id: 'cache' as const,
+      label: t('sectionCache'),
+      description: t('sectionCacheDescription'),
+      heading: t('sectionCache'),
+      intro: t('sectionCacheIntro'),
+      icon: HardDrive,
+    },
+    {
+      id: 'about' as const,
+      label: t('sectionAbout'),
+      description: t('sectionAboutDescription'),
+      heading: t('sectionAbout'),
+      intro: t('sectionAboutIntro'),
+      icon: Info,
+    },
+  ];
+  return isDesktop ? allSections : allSections.filter((section) => section.id !== 'general');
+});
 
 const activeSection = ref<SectionId>('model');
 const activeMeta = computed(
@@ -214,6 +231,12 @@ function handleToggleGpu(enabled: boolean) {
   if (enabled === gpuAcceleration.value) return;
   setGpuAcceleration(enabled);
   showToast(enabled ? t('toastGpuOn') : t('toastCpuOn'), 'success');
+}
+
+function handleToggleUpdateCheck(enabled: boolean) {
+  if (enabled === checkUpdatesOnStartup.value) return;
+  setCheckUpdatesOnStartup(enabled);
+  showToast(enabled ? t('toastUpdateCheckOn') : t('toastUpdateCheckOff'), 'success');
 }
 
 const cpuCores = computed(() => cpuCoreCount());
@@ -384,6 +407,7 @@ onMounted(async () => {
   initLocale();
   initGpuAcceleration();
   initBatchConcurrency();
+  if (isDesktopApp()) initCheckUpdatesOnStartup();
   await refreshCacheInfo();
   if (!selectedTask.value.cached) {
     void handleDownloadModel(selectedModel.value, { notify: false });
@@ -399,43 +423,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
-    <header
-      class="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 bg-background/80 px-3 backdrop-blur-xl sm:px-4"
-    >
-      <div class="flex min-w-0 items-center gap-2.5">
-        <a
-          href="/"
-          class="flex min-w-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-          :aria-label="t('ariaBackEditor')"
-        >
-          <div class="flex size-14 shrink-0 items-center justify-center">
-            <img src="/favicon.ico" alt="" class="size-14" />
-          </div>
-          <div class="min-w-0 leading-tight">
-            <div class="flex items-center gap-1.5">
-              <span class="truncate text-[15px] font-semibold tracking-tight">PaintX</span>
-            </div>
-            <p class="hidden truncate text-[12px] text-muted-foreground sm:block">
-              {{ t('appSubtitle') }}
-            </p>
-          </div>
-        </a>
-      </div>
-
-      <div class="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          class="inline-flex size-8 items-center justify-center rounded-full border border-border bg-card/60 text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-          :title="theme === 'dark' ? t('themeToLight') : t('themeToDark')"
-          :aria-label="theme === 'dark' ? t('themeToLight') : t('themeToDark')"
-          @click="toggleTheme"
-        >
-          <Sun v-if="theme === 'dark'" class="size-4" />
-          <Moon v-else class="size-4" />
-        </button>
-
-        <LanguageMenu />
-
+    <AppHeader>
+      <template #actions>
         <a
           href="/"
           :class="cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5 text-[12px]')"
@@ -455,19 +444,8 @@ onBeforeUnmount(() => {
           <MonitorDown class="size-4" />
           <span class="hidden sm:inline">{{ t('downloadDesktop') }}</span>
         </a>
-
-        <a
-          href="https://github.com/isixe/paintx"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex size-8 items-center justify-center rounded-full border border-border bg-card/60 text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-          :title="t('githubRepo')"
-          :aria-label="t('githubRepo')"
-        >
-          <GithubIcon class="size-4" />
-        </a>
-      </div>
-    </header>
+      </template>
+    </AppHeader>
 
     <div class="relative z-10 min-h-0 flex-1">
       <div class="mx-auto flex h-full w-full max-w-6xl flex-col lg:flex-row">
@@ -712,6 +690,34 @@ onBeforeUnmount(() => {
                       {{ t('perfConcurrencyMaxHint', { max: concurrencyMax, cores: cpuCores }) }}
                     </span>
                   </div>
+                </div>
+              </section>
+            </div>
+
+            <div v-else-if="activeSection === 'general'" class="space-y-6">
+              <section class="rounded-2xl border border-border/80 bg-card/40 p-4 sm:p-5">
+                <div class="flex items-start justify-between gap-4">
+                  <div class="flex min-w-0 items-start gap-3.5">
+                    <span
+                      class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-primary"
+                    >
+                      <Settings2 class="size-5" />
+                    </span>
+                    <div class="min-w-0 space-y-1">
+                      <h2 class="text-[15px] font-medium">
+                        {{ t('updateCheckHeading') }}
+                      </h2>
+                      <p class="text-[12px] leading-relaxed text-muted-foreground">
+                        {{ t('updateCheckDescription') }}
+                      </p>
+                    </div>
+                  </div>
+                  <Switch
+                    :model-value="checkUpdatesOnStartup"
+                    class="mt-1 shrink-0"
+                    :aria-label="t('updateCheckHeading')"
+                    @update:model-value="handleToggleUpdateCheck"
+                  />
                 </div>
               </section>
             </div>

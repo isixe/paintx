@@ -9,22 +9,19 @@ import {
   Info,
   LoaderCircle,
   MonitorDown,
-  Moon,
   Settings2,
   Sparkles,
-  Sun,
   CloudUpload,
   X,
   ZoomIn,
   ZoomOut,
 } from '@lucide/vue';
+import AppHeader from '@/components/AppHeader.vue';
 import EmptyState from '@/components/editor/EmptyState.vue';
 import SidePanel from '@/components/editor/SidePanel.vue';
 import ToolRail from '@/components/editor/ToolRail.vue';
 import CanvasStage from '@/components/editor/CanvasStage.vue';
 import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
-import GithubIcon from '@/components/ui/GithubIcon.vue';
-import LanguageMenu from '@/components/ui/LanguageMenu.vue';
 import { cn } from '@/lib/cn';
 import { ACCEPTED_IMAGE_TYPES, DEFAULT_MODEL_ID, MODELS, getModelById } from '@/lib/config';
 import { gpuAcceleration, initGpuAcceleration, setGpuAcceleration } from '@/lib/acceleration';
@@ -42,7 +39,7 @@ import {
 import { Inpainter, detectThreads, type InferenceProvider } from '@/lib/inpainter';
 import { initialModelId, loadModelBuffer, persistSelectedModelId } from '@/lib/model';
 import { inpaintImage } from '@/lib/pipeline';
-import { initTheme, theme, toggleTheme } from '@/lib/theme';
+import { initTheme } from '@/lib/theme';
 import type { ImageSource, ModelStatus, OutputFormat, ToolMode } from '@/lib/types';
 
 interface Props {
@@ -964,37 +961,8 @@ onBeforeUnmount(() => {
       @change="onFileInputChange"
     />
 
-    <header
-      class="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 bg-background/80 px-3 backdrop-blur-xl sm:px-4"
-    >
-      <div class="flex min-w-0 items-center gap-2.5">
-        <div class="flex size-14 shrink-0 items-center justify-center">
-          <img src="/favicon.ico" alt="" class="size-14" />
-        </div>
-        <div class="min-w-0 leading-tight">
-          <div class="flex items-center gap-1.5">
-            <span class="truncate text-sm font-semibold tracking-tight">PaintX</span>
-          </div>
-          <p class="hidden truncate text-[13px] text-muted-foreground sm:block">
-            {{ t('appSubtitle') }}
-          </p>
-        </div>
-      </div>
-
-      <div class="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          class="inline-flex size-8 items-center justify-center rounded-full border border-border bg-card/60 text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-          :title="theme === 'dark' ? t('themeToLight') : t('themeToDark')"
-          :aria-label="theme === 'dark' ? t('themeToLight') : t('themeToDark')"
-          @click="toggleTheme"
-        >
-          <Sun v-if="theme === 'dark'" class="size-4" />
-          <Moon v-else class="size-4" />
-        </button>
-
-        <LanguageMenu />
-
+    <AppHeader :link-brand="false">
+      <template #actions>
         <a
           href="/settings"
           class="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-card/60 px-3 text-[12px] transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
@@ -1015,19 +983,8 @@ onBeforeUnmount(() => {
           <MonitorDown class="size-3.5 text-muted-foreground" />
           <span class="hidden sm:inline">{{ t('downloadDesktop') }}</span>
         </a>
-
-        <a
-          href="https://github.com/isixe/paintx"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex size-8 items-center justify-center rounded-full border border-border bg-card/60 text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-          :title="t('githubRepo')"
-          :aria-label="t('githubRepo')"
-        >
-          <GithubIcon class="size-4" />
-        </a>
-      </div>
-    </header>
+      </template>
+    </AppHeader>
 
     <div class="relative z-10 flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-visible">
       <div

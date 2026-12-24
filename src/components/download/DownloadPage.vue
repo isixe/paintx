@@ -6,17 +6,14 @@ import {
   Download,
   ExternalLink,
   LoaderCircle,
-  Moon,
   RefreshCw,
-  Sun,
 } from '@lucide/vue';
-import GithubIcon from '@/components/ui/GithubIcon.vue';
-import LanguageMenu from '@/components/ui/LanguageMenu.vue';
+import AppHeader from '@/components/AppHeader.vue';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { cn } from '@/lib/cn';
 import { formatBytes } from '@/lib/image';
 import { initLocale, t, locale } from '@/lib/i18n';
-import { initTheme, theme, toggleTheme } from '@/lib/theme';
+import { initTheme } from '@/lib/theme';
 
 type AssetPlatform = 'windows' | 'linux' | 'macos';
 
@@ -158,43 +155,8 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
-    <header
-      class="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 bg-background/80 px-3 backdrop-blur-xl sm:px-4"
-    >
-      <div class="flex min-w-0 items-center gap-2.5">
-        <a
-          href="/"
-          class="flex min-w-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-          :aria-label="t('ariaBackEditor')"
-        >
-          <div class="flex size-14 shrink-0 items-center justify-center">
-            <img src="/favicon.ico" alt="" class="size-14" />
-          </div>
-          <div class="min-w-0 leading-tight">
-            <div class="flex items-center gap-1.5">
-              <span class="truncate text-[15px] font-semibold tracking-tight">PaintX</span>
-            </div>
-            <p class="hidden truncate text-[12px] text-muted-foreground sm:block">
-              {{ t('appSubtitle') }}
-            </p>
-          </div>
-        </a>
-      </div>
-
-      <div class="flex shrink-0 items-center gap-2">
-        <button
-          type="button"
-          class="inline-flex size-8 items-center justify-center rounded-full border border-border bg-card/60 text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-          :title="theme === 'dark' ? t('themeToLight') : t('themeToDark')"
-          :aria-label="theme === 'dark' ? t('themeToLight') : t('themeToDark')"
-          @click="toggleTheme"
-        >
-          <Sun v-if="theme === 'dark'" class="size-4" />
-          <Moon v-else class="size-4" />
-        </button>
-
-        <LanguageMenu />
-
+    <AppHeader>
+      <template #actions>
         <a
           href="/"
           :class="cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5 text-[12px]')"
@@ -204,19 +166,8 @@ onBeforeUnmount(() => {
           <span class="hidden sm:inline">{{ t('backToEditor') }}</span>
           <span class="sm:hidden">{{ t('back') }}</span>
         </a>
-
-        <a
-          href="https://github.com/isixe/paintx"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="inline-flex size-8 items-center justify-center rounded-full border border-border bg-card/60 text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-          :title="t('githubRepo')"
-          :aria-label="t('githubRepo')"
-        >
-          <GithubIcon class="size-4" />
-        </a>
-      </div>
-    </header>
+      </template>
+    </AppHeader>
 
     <main class="min-h-0 flex-1 overflow-y-auto">
       <div class="mx-auto w-full max-w-5xl p-4 sm:p-6 lg:p-8">
