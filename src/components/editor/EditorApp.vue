@@ -5,13 +5,17 @@ import {
   ChevronDown,
   ChevronUp,
   CircleExclamationPoint,
+  CloudUpload,
   Cpu,
+  Download,
   Info,
+  LayoutGrid,
+  List,
   LoaderCircle,
   MonitorDown,
   Settings2,
   Sparkles,
-  CloudUpload,
+  Trash2,
   X,
   ZoomIn,
   ZoomOut,
@@ -78,6 +82,10 @@ let nextItemId = 1;
 let switchToken = 0;
 const switching = ref(false);
 
+/** Image area view: 'canvas' edits the active image, 'list' shows the batch list overlay. */
+const viewMode = ref<'canvas' | 'list'>('canvas');
+const selectedIds = ref(new Set<number>());
+
 const activeItem = computed<BatchItem | null>(() => items.value[activeIndex.value] ?? null);
 const source = computed(() => activeItem.value?.source ?? null);
 const resultBitmap = computed(() => activeItem.value?.result ?? null);
@@ -89,6 +97,12 @@ const hasMask = computed(() => activeItem.value?.hasMask ?? false);
 const processing = computed(() => activeItem.value?.status === 'processing');
 const stage = computed(() => activeItem.value?.stage ?? null);
 const lastInferenceMs = computed(() => activeItem.value?.inferenceMs ?? null);
+
+const selectedItems = computed(() => items.value.filter((item) => selectedIds.value.has(item.id)));
+const selectedCount = computed(() => selectedItems.value.length);
+const allSelected = computed(() => items.value.length > 0 && selectedCount.value === items.value.length);
+const someSelected = computed(() => selectedCount.value > 0 && !allSelected.value);
+const downloadableSelectedCount = computed(() => selectedItems.value.filter((item) => item.result).length);
 
 const tool = ref<ToolMode>('brush');
 // Mobile viewports switch at the lg breakpoint; touch screens need a larger brush.
@@ -611,6 +625,8 @@ function clearAllImages() {
   batchFinished.value = 0;
   historyState.canUndo = false;
   historyState.canRedo = false;
+  selectedIds.value = new Set();
+  viewMode.value = 'canvas';
   showToast(t('toastImagesCleared'), 'success');
 }
 
@@ -680,6 +696,101 @@ async function removeItem(index: number) {
     items.value.splice(index, 1);
     cleanupItem(item);
     if (index < activeIndex.value) activeIndex.value -= 1;
+  }
+}
+
+function closeListView() {
+  viewMode.value = 'canvas';
+  selectedIds.value = new Set();
+}
+
+function toggleSelectAll() {
+  selectedIds.value = allSelected.value ? new Set() : new Set(items.value.map((item) => item.id));
+}
+
+function toggleItemSelected(id: number) {
+  const next = new Set(selectedIds.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  selectedIds.value = next;
+}
+
+/** Jump to an image from the list and return to the canvas view. */
+async function jumpToItem(index: number) {
+  await activateIndex(index);
+  closeListView();
+}
+
+async function downloadSelected() {
+  const targets = selectedItems.value.filter((item) => item.result);
+  if (!targets.length) return;
+  const skipped = selectedItems.value.length - targets.length;
+  let done = 0;
+  for (const item of targets) {
+    try {
+      const blob = await exportItemBlob(item);
+      if (!blob) continue;
+      downloadBlob(blob, exportFilename(item));
+      done += 1;
+      // Small gap so browsers do not swallow rapid consecutive downloads.
+      await new Promise((resolve) => window.setTimeout(resolve, 150));
+    } catch (error) {
+      errorLog.value = formatErrorLog(error, t('errExportFailed'));
+      showToast(t('toastExportFailed', { error: errorMessage(error) }), 'error');
+    }
+  }
+  if (skipped > 0) showToast(t('toastBatchExportPartial', { done, skipped }), 'info');
+  else if (done > 0) showToast(t('toastBatchExported', { count: done }), 'success');
+}
+
+async function downloadSingleItem(item: BatchItem) {
+  try {
+    const blob = await exportItemBlob(item);
+    if (!blob) return;
+    downloadBlob(blob, exportFilename(item));
+    showToast(t('toastExported', { size: formatBytes(blob.size) }), 'success');
+  } catch (error) {
+    errorLog.value = formatErrorLog(error, t('errExportFailed'));
+    showToast(t('toastExportFailed', { error: errorMessage(error) }), 'error');
+  }
+}
+
+/** Remove every selected list item in one switching cycle. */
+async function removeSelectedItems() {
+  if (anyProcessing.value || switching.value) return;
+  const indices = items.value
+    .map((item, index) => (selectedIds.value.has(item.id) ? index : -1))
+    .filter((index) => index >= 0)
+    .sort((a, b) => b - a);
+  if (!indices.length) return;
+  const removedBelow = indices.filter((index) => index < activeIndex.value).length;
+  switching.value = true;
+  try {
+    const token = ++switchToken;
+    for (const index of indices) {
+      const item = items.value[index];
+      if (!item) continue;
+      items.value.splice(index, 1);
+      cleanupItem(item);
+    }
+    selectedIds.value = new Set();
+    showToast(t('toastImagesRemoved', { count: indices.length }), 'success');
+    if (!items.value.length) {
+      activeIndex.value = 0;
+      viewMode.value = 'canvas';
+      return;
+    }
+    activeIndex.value = Math.min(activeIndex.value - removedBelow, items.value.length - 1);
+    await nextTick();
+    if (token !== switchToken) return;
+    const next = activeItem.value;
+    if (next?.maskBlob) {
+      await canvasStage.value?.importMask(next.maskBlob);
+    } else {
+      canvasStage.value?.clearMask();
+    }
+  } finally {
+    switching.value = false;
   }
 }
 
@@ -864,21 +975,35 @@ async function applyMaskToAll() {
   showToast(t('toastMaskAppliedAll', { count: items.value.length }), 'success');
 }
 
+async function exportItemBlob(item: BatchItem): Promise<Blob | null> {
+  const bitmap = item.result;
+  if (!bitmap) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = bitmap.width;
+  canvas.height = bitmap.height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error(t('errCreateExportCanvas'));
+  ctx.drawImage(bitmap, 0, 0);
+  return canvasToBlob(canvas, outputFormat.value as OutputFormat, quality.value / 100);
+}
+
+function exportFilename(item: BatchItem): string {
+  return `${item.source.name}-clean.${extensionFor(outputFormat.value as OutputFormat)}`;
+}
+
 async function exportResult(): Promise<boolean> {
-  const bitmap = resultBitmap.value;
-  if (!bitmap || !source.value) {
+  const item = activeItem.value;
+  if (!item?.result || !source.value) {
     showToast(t('toastNoResult'), 'error');
     return false;
   }
   try {
-    const canvas = document.createElement('canvas');
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error(t('errCreateExportCanvas'));
-    ctx.drawImage(bitmap, 0, 0);
-    const blob = await canvasToBlob(canvas, outputFormat.value as OutputFormat, quality.value / 100);
-    downloadBlob(blob, `${source.value.name}-clean.${extensionFor(outputFormat.value as OutputFormat)}`);
+    const blob = await exportItemBlob(item);
+    if (!blob) {
+      showToast(t('toastNoResult'), 'error');
+      return false;
+    }
+    downloadBlob(blob, exportFilename(item));
     showToast(t('toastExported', { size: formatBytes(blob.size) }), 'success');
     return true;
   } catch (error) {
@@ -1029,6 +1154,44 @@ onBeforeUnmount(() => {
 
         <div
           v-if="source"
+          class="absolute top-3 right-3 z-10 flex items-center gap-0.5 rounded-lg border border-border/80 bg-card/90 p-1 shadow-xl backdrop-blur-xl"
+          role="group"
+          :aria-label="t('viewMode')"
+        >
+          <button
+            type="button"
+            class="inline-flex size-7 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+            :class="
+              viewMode === 'canvas'
+                ? 'bg-accent text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            "
+            :aria-pressed="viewMode === 'canvas'"
+            :title="t('canvasView')"
+            :aria-label="t('canvasView')"
+            @click="viewMode = 'canvas'"
+          >
+            <LayoutGrid class="size-4" />
+          </button>
+          <button
+            type="button"
+            class="inline-flex size-7 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+            :class="
+              viewMode === 'list'
+                ? 'bg-accent text-foreground shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
+            "
+            :aria-pressed="viewMode === 'list'"
+            :title="t('listView')"
+            :aria-label="t('listView')"
+            @click="viewMode = 'list'"
+          >
+            <List class="size-4" />
+          </button>
+        </div>
+
+        <div
+          v-if="source"
           class="absolute right-3 bottom-3 z-10 flex items-center gap-0.5 rounded-lg border border-border/80 bg-card/90 p-1 shadow-xl backdrop-blur-xl"
         >
           <button
@@ -1077,6 +1240,164 @@ onBeforeUnmount(() => {
         </div>
 
         <div
+          v-if="source && viewMode === 'list'"
+          class="absolute inset-0 z-20 flex flex-col bg-background/95 backdrop-blur-sm"
+        >
+          <div class="flex flex-wrap items-center gap-x-2 gap-y-1.5 border-b border-border/70 px-3 py-2">
+            <label
+              class="flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted-foreground transition hover:bg-accent hover:text-foreground"
+            >
+              <input
+                type="checkbox"
+                class="size-3.5 accent-primary"
+                :checked="allSelected"
+                :indeterminate="someSelected"
+                :aria-label="t('selectAll')"
+                @change="toggleSelectAll"
+              />
+              <span>{{ t('selectAll') }}</span>
+            </label>
+            <div class="ml-auto flex items-center gap-1.5">
+              <button
+                type="button"
+                class="inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-card/70 px-2 text-xs transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                :disabled="downloadableSelectedCount === 0"
+                :aria-label="t('downloadSelected')"
+                @click="downloadSelected"
+              >
+                <Download class="size-3.5" />
+                <span class="hidden sm:inline">{{ t('downloadSelected') }}</span>
+              </button>
+              <button
+                type="button"
+                class="inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-card/70 px-2 text-xs transition hover:border-destructive/50 hover:bg-destructive hover:text-white focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                :disabled="selectedCount === 0 || anyProcessing"
+                :aria-label="t('deleteSelected')"
+                @click="removeSelectedItems"
+              >
+                <Trash2 class="size-3.5" />
+                <span class="hidden sm:inline">{{ t('deleteSelected') }}</span>
+              </button>
+              <div
+                class="flex items-center gap-0.5 rounded-lg border border-border/80 bg-card/90 p-0.5"
+                role="group"
+                :aria-label="t('viewMode')"
+              >
+                <button
+                  type="button"
+                  class="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                  :aria-pressed="false"
+                  :title="t('canvasView')"
+                  :aria-label="t('canvasView')"
+                  @click="closeListView"
+                >
+                  <LayoutGrid class="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex size-6 items-center justify-center rounded-md bg-accent text-foreground shadow-sm transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                  :aria-pressed="true"
+                  :title="t('listView')"
+                  :aria-label="t('listView')"
+                  @click="viewMode = 'list'"
+                >
+                  <List class="size-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+          <ul class="min-h-0 flex-1 space-y-1 overflow-y-auto p-2">
+            <li v-for="(item, index) in items" :key="item.id">
+              <div
+                class="flex cursor-pointer items-center gap-3 rounded-lg border px-2.5 py-2 transition"
+                :class="
+                  selectedIds.has(item.id)
+                    ? 'border-primary/50 bg-primary/5'
+                    : 'border-transparent hover:bg-accent/60'
+                "
+                @click="toggleItemSelected(item.id)"
+              >
+                <input
+                  type="checkbox"
+                  class="size-3.5 shrink-0 accent-primary"
+                  :checked="selectedIds.has(item.id)"
+                  :aria-label="item.source.name"
+                  @click.stop
+                  @change="toggleItemSelected(item.id)"
+                />
+                <button
+                  type="button"
+                  class="relative size-12 shrink-0 overflow-hidden rounded-lg border-2 bg-muted transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                  :class="index === activeIndex ? 'border-primary' : 'border-transparent hover:border-border'"
+                  :title="t('jumpToImage', { name: item.source.name })"
+                  :aria-label="t('jumpToImage', { name: item.source.name })"
+                  @click.stop="jumpToItem(index)"
+                >
+                  <img
+                    :src="item.previewUrl"
+                    :alt="item.source.name"
+                    class="size-full object-cover"
+                    loading="lazy"
+                    decoding="async"
+                    draggable="false"
+                  />
+                  <span
+                    v-if="item.status === 'processing'"
+                    class="absolute inset-0 flex items-center justify-center bg-black/45 text-white"
+                  >
+                    <LoaderCircle class="size-4 animate-spin" />
+                  </span>
+                </button>
+                <div class="min-w-0 flex-1">
+                  <p class="truncate text-[13px] leading-4" :title="item.source.name">
+                    {{ item.source.name }}
+                  </p>
+                  <p class="mt-0.5 text-[11px] leading-4 text-muted-foreground tabular">
+                    {{ item.source.width }} × {{ item.source.height }} ·
+                    {{ formatBytes(item.source.fileSize) }}
+                  </p>
+                </div>
+                <span v-if="item.status === 'processing'" class="shrink-0 text-[11px] text-warning">
+                  {{ t('listStatusProcessing') }}
+                </span>
+                <span
+                  v-else-if="item.status === 'error'"
+                  class="shrink-0 text-[11px] text-destructive"
+                  :title="item.error || undefined"
+                >
+                  {{ t('listStatusError') }}
+                </span>
+                <span v-else-if="item.result && !item.hasMask" class="shrink-0 text-[11px] text-success">
+                  {{ t('listStatusDone') }}
+                </span>
+                <span v-else class="shrink-0 text-[11px] text-muted-foreground">
+                  {{ t('listStatusIdle') }}
+                </span>
+                <button
+                  v-if="item.result"
+                  type="button"
+                  class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                  :aria-label="t('downloadImage', { name: item.source.name })"
+                  :title="t('downloadImage', { name: item.source.name })"
+                  @click.stop="downloadSingleItem(item)"
+                >
+                  <Download class="size-3.5" />
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:bg-destructive hover:text-white focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                  :aria-label="t('removeImage', { name: item.source.name })"
+                  :title="t('removeImage', { name: item.source.name })"
+                  @click.stop="removeItem(index)"
+                >
+                  <Trash2 class="size-3.5" />
+                </button>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div
           v-if="processing"
           class="absolute inset-0 z-20 flex items-center justify-center bg-black/50 backdrop-blur-[2px]"
         >
@@ -1100,7 +1421,7 @@ onBeforeUnmount(() => {
       </main>
 
       <div
-        v-if="items.length > 1"
+        v-if="items.length > 1 && viewMode === 'canvas'"
         class="flex shrink-0 justify-center px-3 py-2 lg:absolute lg:bottom-3 lg:left-[calc((100%-21.5rem)/2)] lg:z-30 lg:-translate-x-1/2 lg:p-0"
       >
         <div
