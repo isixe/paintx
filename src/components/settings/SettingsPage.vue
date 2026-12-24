@@ -57,6 +57,7 @@ import {
 } from '@/lib/model';
 import { applyTheme, initTheme, theme, toggleTheme } from '@/lib/theme';
 import {
+  checkForUpdate,
   checkUpdatesOnStartup,
   initCheckUpdatesOnStartup,
   isDesktopApp,
@@ -237,6 +238,26 @@ function handleToggleUpdateCheck(enabled: boolean) {
   if (enabled === checkUpdatesOnStartup.value) return;
   setCheckUpdatesOnStartup(enabled);
   showToast(enabled ? t('toastUpdateCheckOn') : t('toastUpdateCheckOff'), 'success');
+}
+
+const checkingUpdates = ref(false);
+
+async function handleCheckUpdate() {
+  if (checkingUpdates.value) return;
+  checkingUpdates.value = true;
+  try {
+    const info = await checkForUpdate();
+    if (info) {
+      showToast(t('updateNoticeDescription', { version: info.latestVersion }), 'info');
+    } else {
+      showToast(t('alreadyLatestVersion'), 'success');
+    }
+  } catch (error) {
+    console.warn(t('updateCheckFailed'), error);
+    showToast(t('updateCheckFailed'), 'error');
+  } finally {
+    checkingUpdates.value = false;
+  }
 }
 
 const cpuCores = computed(() => cpuCoreCount());
@@ -977,6 +998,18 @@ onBeforeUnmount(() => {
                   </span>
                   <span class="mt-0.5 block text-[12px] text-muted-foreground"> v{{ appVersion }} </span>
                 </span>
+                <Button
+                  v-if="isDesktop"
+                  variant="outline"
+                  size="sm"
+                  class="shrink-0"
+                  :disabled="checkingUpdates"
+                  @click="handleCheckUpdate"
+                >
+                  <LoaderCircle v-if="checkingUpdates" class="size-3.5 animate-spin" />
+                  <RefreshCw v-else class="size-3.5" />
+                  {{ checkingUpdates ? t('checkingUpdate') : t('checkUpdate') }}
+                </Button>
               </div>
 
               <div class="flex items-center gap-4 rounded-2xl border border-border/80 bg-card/40 p-4 sm:p-5">

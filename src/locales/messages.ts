@@ -240,6 +240,10 @@ const zh = {
   updateNoticeDescription: '最新版本 v{version} 已发布。',
   updateNoticeAction: '前往下载',
   updateNoticeClose: '关闭更新提示',
+  checkUpdate: '检查更新',
+  checkingUpdate: '检查中',
+  alreadyLatestVersion: '已是最新版本',
+  updateCheckFailed: '检查更新失败，请检查网络后重试',
   warnReadCheckUpdatesPreference: '无法读取启动检查更新偏好',
   warnSaveCheckUpdatesPreference: '无法保存启动检查更新偏好',
 
@@ -528,6 +532,10 @@ const en: Record<MessageKey, string> = {
   updateNoticeDescription: 'Version v{version} has been released.',
   updateNoticeAction: 'Get the update',
   updateNoticeClose: 'Close update notice',
+  checkUpdate: 'Check for updates',
+  checkingUpdate: 'Checking…',
+  alreadyLatestVersion: 'You are on the latest version',
+  updateCheckFailed: 'Update check failed. Check your network and try again.',
   warnReadCheckUpdatesPreference: 'Could not read the startup update check preference',
   warnSaveCheckUpdatesPreference: 'Could not save the startup update check preference',
 
