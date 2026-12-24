@@ -28,7 +28,14 @@ import { ACCEPTED_IMAGE_TYPES, DEFAULT_MODEL_ID, MODELS, getModelById } from '@/
 import { gpuAcceleration, initGpuAcceleration, setGpuAcceleration } from '@/lib/acceleration';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
 import { initLocale, t } from '@/lib/i18n';
-import { canvasToBlob, downloadBlob, extensionFor, formatBytes, loadImageFile } from '@/lib/image';
+import {
+  canvasToBlob,
+  createThumbnailUrl,
+  downloadBlob,
+  extensionFor,
+  formatBytes,
+  loadImageFile,
+} from '@/lib/image';
 import { Inpainter, detectThreads, type InferenceProvider } from '@/lib/inpainter';
 import { initialModelId, loadModelBuffer, persistSelectedModelId } from '@/lib/model';
 import { inpaintImage } from '@/lib/pipeline';
@@ -420,6 +427,13 @@ async function handleFiles(files: File[]) {
     for (const file of images) {
       try {
         const loaded = await loadImageFile(file);
+        let previewUrl: string;
+        try {
+          previewUrl = await createThumbnailUrl(loaded.bitmap);
+        } catch {
+          loaded.bitmap.close();
+          throw new Error(t('errOpenImage'));
+        }
         created.push({
           id: nextItemId++,
           source: loaded,
@@ -430,7 +444,7 @@ async function handleFiles(files: File[]) {
           stage: null,
           inferenceMs: null,
           error: null,
-          previewUrl: URL.createObjectURL(file),
+          previewUrl,
         });
       } catch (error) {
         errorLog.value = formatErrorLog(error, t('errOpenImage'));
@@ -1091,6 +1105,8 @@ onBeforeUnmount(() => {
                 :src="item.previewUrl"
                 :alt="item.source.name"
                 class="size-full object-cover"
+                loading="lazy"
+                decoding="async"
                 draggable="false"
               />
               <span

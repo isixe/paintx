@@ -29,6 +29,24 @@ export function canvasToBlob(canvas: HTMLCanvasElement, format: OutputFormat, qu
   });
 }
 
+export async function createThumbnailUrl(bitmap: ImageBitmap, size = 96): Promise<string> {
+  const scale = Math.max(size / bitmap.width, size / bitmap.height);
+  const sourceWidth = size / scale;
+  const sourceHeight = size / scale;
+  const sourceX = (bitmap.width - sourceWidth) / 2;
+  const sourceY = (bitmap.height - sourceHeight) / 2;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) throw new Error(t('errCanvasContext'));
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, size, size);
+  const blob = await canvasToBlob(canvas, 'image/webp', 0.8);
+  return URL.createObjectURL(blob);
+}
+
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
