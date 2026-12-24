@@ -55,7 +55,7 @@ paintx/
 | Batch concurrency | `src/lib/concurrency.ts`                     | Persisted setting, clamp helper, shared Vue ref                   |
 | GPU acceleration  | `src/lib/acceleration.ts`                    | Persisted GPU switch; WebGPU→WASM fallback                        |
 | Model registry    | `src/config/models.ts`                       | LaMa models, download sources, sizes, descriptions, storage keys  |
-| Model loading     | `src/lib/model.ts`                           | IndexedDB cache → remote HF sources → HF mirrors                  |
+| Model loading     | `src/lib/model.ts`                           | IndexedDB cache → HEAD probe all sources → first reachable mirror |
 | Image helpers     | `src/lib/image.ts`                           | File loading, thumbnails, canvas-to-blob, download helpers        |
 | i18n              | `src/lib/i18n.ts`, `src/locales/messages.ts` | zh/en strings for all user-facing text                            |
 | Theme             | `src/lib/theme.ts`, `src/styles/global.css`  | Light/dark toggle and oklch CSS variables                         |
@@ -99,7 +99,7 @@ npm run electron:build    # Build Windows portable package
 - Multi-threaded WASM requires `Cross-Origin-Opener-Policy: same-origin` + `Cross-Origin-Embedder-Policy: require-corp`; set in `astro.config.mjs` (dev) and `netlify.toml` (prod). Without them `crossOriginIsolated` is false and `detectThreads()` silently drops to 1
 - Re-run `npm run ort:copy` after bumping `onnxruntime-web` so `public/ort` matches `node_modules`
 - Model input tensor is `[1, 4, size, size]` float32 (RGB with masked pixels zeroed + binary mask); output is `[1, 3, size, size]` RGB in `[0, 1]`
-- Model load order: IndexedDB cache → remote Hugging Face sources → HF Mirror mirrors
+- Model load order: IndexedDB cache → parallel HEAD probe of all sources (5s timeout each; unreachable hosts are skipped, all-fail falls back to original order) → download from the first reachable source, then remaining reachable fallbacks
 - Two routes: `/` (editor) and `/settings` (model/cache/theme management)
 - Supports image paste (Ctrl+V), drag-drop, and file picker; accepted types: PNG, JPEG, WebP, AVIF
 - Verification gate in normal work: `npm run typecheck:vue` plus `npm run check`; ESLint/Prettier also run through lint-staged on commits

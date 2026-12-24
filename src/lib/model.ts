@@ -204,6 +204,33 @@ export async function clearCachedModel(model: ModelDescriptor): Promise<void> {
   }
 }
 
+/** Bounds how long an unreachable host can delay the reachability probe. */
+const PROBE_TIMEOUT_MS = 5_000;
+
+/**
+ * HEAD-probe a download source so unreachable hosts (blocked, reset, CORS,
+ * timeout) can be skipped before committing to a full download. Never throws.
+ */
+async function probeSource(url: string, signal?: AbortSignal): Promise<boolean> {
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) return false;
+    signal.addEventListener('abort', abort, { once: true });
+  }
+  const timer = setTimeout(abort, PROBE_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { method: 'HEAD', cache: 'no-store', signal: controller.signal });
+    return response.ok;
+  } catch (error) {
+    console.warn('Model source probe failed:', url, error);
+    return false;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
+  }
+}
+
 async function fetchWithProgress(
   url: string,
   onProgress?: ProgressFn,
@@ -271,8 +298,20 @@ export async function loadModelBuffer(options: {
   }
 
   let lastError: unknown = new Error(t('errModelDownload'));
-  const attempts = [...model.sources, ...model.mirrors.map((url) => ({ label: t('sourceMirror'), url }))];
-  for (const source of attempts) {
+  const attempts = [
+    { label: t('sourcePrimary'), url: model.sources },
+    ...model.mirrors.map((url) => ({ label: t('sourceMirror'), url })),
+  ];
+
+  // Probe all sources in parallel first: when the primary host is unreachable,
+  // skip it and download from the first reachable mirror instead of stalling
+  // on a doomed multi-megabyte GET.
+  const reachable = await Promise.all(attempts.map((source) => probeSource(source.url, signal)));
+  // If every probe fails (e.g. HEAD is blocked by the network), keep the
+  // original order instead of discarding all sources.
+  const candidates = reachable.some((ok) => ok) ? attempts.filter((_, index) => reachable[index]) : attempts;
+
+  for (const source of candidates) {
     try {
       const buffer = await fetchWithProgress(source.url, onProgress, signal);
       const cached = await cacheModel(buffer, model);

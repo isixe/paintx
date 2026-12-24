@@ -8,18 +8,14 @@
  *
  * Raw model data (links, names, sizes, descriptions) lives in `src/config/models.ts`.
  */
-export interface ModelSource {
-  label: string;
-  url: string;
-}
-
 export interface ModelDescriptor {
   id: string;
   label: string;
   name: string;
   inputSize: number;
   expectedBytes: number;
-  sources: ModelSource[];
+  /** Primary download URL. */
+  sources: string;
   /** Fallback download URLs tried after `sources`. */
   mirrors: string[];
 }
