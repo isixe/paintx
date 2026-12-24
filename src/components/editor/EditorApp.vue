@@ -2,6 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import {
   Check,
+  ChevronDown,
+  ChevronUp,
   CircleExclamationPoint,
   Cpu,
   Info,
@@ -542,6 +544,12 @@ function clearMask() {
   }
 }
 
+function stepImage(delta: number) {
+  const count = items.value.length;
+  if (count < 2 || switching.value) return;
+  void activateIndex((activeIndex.value + delta + count) % count);
+}
+
 async function activateIndex(index: number) {
   if (switching.value) return;
   if (index === activeIndex.value || index < 0 || index >= items.value.length) return;
@@ -1051,6 +1059,30 @@ onBeforeUnmount(() => {
             @click="canvasStage?.zoomBy(1.25)"
           >
             <ZoomIn class="size-4" />
+          </button>
+        </div>
+
+        <div
+          v-if="source && items.length > 1"
+          class="absolute top-1/2 right-3 z-10 hidden -translate-y-1/2 flex-col gap-0.5 rounded-lg border border-border/80 bg-card/90 p-1 shadow-xl backdrop-blur-xl lg:flex"
+        >
+          <button
+            type="button"
+            class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+            :title="t('previousImage')"
+            :aria-label="t('previousImage')"
+            @click="stepImage(-1)"
+          >
+            <ChevronUp class="size-4" />
+          </button>
+          <button
+            type="button"
+            class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+            :title="t('nextImage')"
+            :aria-label="t('nextImage')"
+            @click="stepImage(1)"
+          >
+            <ChevronDown class="size-4" />
           </button>
         </div>
 
