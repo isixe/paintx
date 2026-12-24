@@ -1076,11 +1076,11 @@ onBeforeUnmount(() => {
 
         <div
           v-if="source && items.length > 1"
-          class="absolute top-1/2 right-3 z-10 hidden -translate-y-1/2 flex-col gap-0.5 rounded-lg border border-border/80 bg-card/90 p-1 shadow-xl backdrop-blur-xl lg:flex"
+          class="absolute top-1/2 right-3 z-10 hidden -translate-y-1/2 flex-col gap-0.5 lg:flex"
         >
           <button
             type="button"
-            class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+            class="inline-flex size-7 items-center justify-center text-muted-foreground transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
             :title="t('previousImage')"
             :aria-label="t('previousImage')"
             @click="stepImage(-1)"
@@ -1089,7 +1089,7 @@ onBeforeUnmount(() => {
           </button>
           <button
             type="button"
-            class="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+            class="inline-flex size-7 items-center justify-center text-muted-foreground transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
             :title="t('nextImage')"
             :aria-label="t('nextImage')"
             @click="stepImage(1)"
