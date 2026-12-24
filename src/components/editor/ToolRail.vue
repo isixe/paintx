@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
 import { computed, type Component } from 'vue';
-import { Brush, Eraser, Hand, Maximize2, Redo2, SquareDashed, Trash, Undo2 } from '@lucide/vue';
+import { Brush, Eraser, Hand, Redo2, Scan, SquareDashed, Trash, Undo2 } from '@lucide/vue';
 import Tooltip from '@/components/ui/Tooltip.vue';
 import { cn } from '@/lib/cn';
 import type { ToolMode } from '@/lib/types';
@@ -107,7 +107,7 @@ function onSelect(value: ToolMode) {
         :class="itemClass"
         @click="emit('fit')"
       >
-        <Maximize2 class="size-[18px]" />
+        <Scan class="size-[18px]" />
       </button>
     </Tooltip>
   </div>
