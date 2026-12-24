@@ -27,7 +27,13 @@ import ToolRail from '@/components/editor/ToolRail.vue';
 import CanvasStage from '@/components/editor/CanvasStage.vue';
 import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
 import { cn } from '@/lib/cn';
-import { ACCEPTED_IMAGE_TYPES, DEFAULT_MODEL_ID, MODELS, getModelById } from '@/lib/config';
+import {
+  ACCEPTED_IMAGE_TYPES,
+  DEFAULT_MODEL_ID,
+  MODELS,
+  getModelById,
+  type ModelDescriptor,
+} from '@/lib/config';
 import { gpuAcceleration, initGpuAcceleration, setGpuAcceleration } from '@/lib/acceleration';
 import { batchConcurrency, clampBatchConcurrency, initBatchConcurrency } from '@/lib/concurrency';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
@@ -797,7 +803,7 @@ async function removeSelectedItems() {
 async function inpaintWithPool(options: {
   bitmap: ImageBitmap;
   maskCanvas: HTMLCanvasElement;
-  size: number;
+  model: ModelDescriptor;
   featherPx?: number;
   onStage?: (stage: 'prepare' | 'inference') => void;
 }) {
@@ -819,7 +825,7 @@ async function executeInpaint(item: BatchItem, maskBlob: Blob): Promise<ItemRunR
     const outcome = await inpaintWithPool({
       bitmap: base,
       maskCanvas,
-      size: selectedModel.value.inputSize,
+      model: selectedModel.value,
       featherPx: featherPx.value > 0 ? featherPx.value : undefined,
       onStage: (next) => {
         item.stage = next;

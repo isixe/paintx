@@ -90,7 +90,7 @@ const modelOptions = computed(() =>
   MODELS.map((model) => ({
     value: model.id,
     label: model.label,
-    description: `${model.id === 'lama-512-fp16' ? t('modelDescFp16') : t('modelDescInt8')} · ${formatBytes(model.expectedBytes)}`,
+    description: `${t(model.descKey)} · ${formatBytes(model.expectedBytes)}`,
     done: cachedModelIds.value.has(model.id),
   })),
 );

@@ -1,6 +1,7 @@
 import * as ort from 'onnxruntime-web/webgpu';
-import { floatOutputToRgba } from '../lib/mask';
+import { floatOutputToRgba, uint8OutputToRgba } from '../lib/mask';
 import type { InferenceProvider } from '../lib/inpainter';
+import type { ModelInputKind } from '../lib/config';
 import { translateMessage, type Locale } from '../locales/messages';
 
 interface InitMessage {
@@ -15,8 +16,10 @@ interface InitMessage {
 interface RunMessage {
   type: 'run';
   id: number;
-  input: ArrayBuffer;
+  kind: ModelInputKind;
   size: number;
+  image: ArrayBuffer;
+  mask?: ArrayBuffer;
 }
 
 type InboundMessage = InitMessage | RunMessage;
@@ -30,6 +33,8 @@ let session: ort.InferenceSession | null = null;
 let provider: InferenceProvider = 'wasm';
 let locale: Locale = 'zh';
 let inputName = 'input';
+let imageName = 'image';
+let maskName = 'mask';
 let outputName = 'output';
 /** Model bytes kept only while a WebGPU session is live, so a mid-run GPU failure can rebuild on CPU. */
 let modelBytes: ArrayBuffer | null = null;
@@ -85,6 +90,12 @@ async function handleInit(message: InitMessage) {
   inputName = session.inputNames[0] ?? 'input';
   outputName = session.outputNames[0] ?? 'output';
 
+  // Multi-input exports take separate image/mask tensors; resolve their
+  // names once from the session (the mask tensor is the one named "mask").
+  const names = session.inputNames;
+  maskName = names.find((name) => /mask/i.test(name)) ?? names[1] ?? 'mask';
+  imageName = names.find((name) => name !== maskName) ?? names[0] ?? 'image';
+
   scope.postMessage({
     type: 'ready',
     inputName,
@@ -117,32 +128,54 @@ function fallbackToCpu(): Promise<void> {
   return cpuRebuild;
 }
 
+function buildFeeds(message: RunMessage): Record<string, ort.Tensor> {
+  const size = message.size;
+  if (message.kind === 'lama-packed') {
+    const tensor = new ort.Tensor('float32', new Float32Array(message.image), [1, 4, size, size]);
+    return { [inputName]: tensor };
+  }
+  if (!message.mask) throw new Error(translateMessage(locale, 'workerModelNotInitialized'));
+  if (message.kind === 'image-mask-f32') {
+    return {
+      [imageName]: new ort.Tensor('float32', new Float32Array(message.image), [1, 3, size, size]),
+      [maskName]: new ort.Tensor('float32', new Float32Array(message.mask), [1, 1, size, size]),
+    };
+  }
+  return {
+    [imageName]: new ort.Tensor('uint8', new Uint8Array(message.image), [1, 3, size, size]),
+    [maskName]: new ort.Tensor('uint8', new Uint8Array(message.mask), [1, 1, size, size]),
+  };
+}
+
 async function runOnce(message: RunMessage) {
   if (!session) throw new Error(translateMessage(locale, 'workerModelNotInitialized'));
 
   const size = message.size;
-  const tensor = new ort.Tensor('float32', new Float32Array(message.input), [1, 4, size, size]);
   const started = performance.now();
-  const outputs = await session.run({ [inputName]: tensor });
+  const outputs = await session.run(buildFeeds(message));
   const elapsed = performance.now() - started;
 
   const output = outputs[outputName];
   const values = output?.data;
-  if (!values || !(values instanceof Float32Array)) {
-    throw new Error(translateMessage(locale, 'workerUnsupportedOutput'));
-  }
   const area = size * size;
-  if (values.length < area * 3) {
-    throw new Error(
-      translateMessage(locale, 'workerUnexpectedOutputSize', {
-        expected: area * 3,
-        actual: values.length,
-      }),
-    );
+  if (values instanceof Uint8Array && values.length >= area * 3) {
+    const rgba = uint8OutputToRgba(values, size);
+    scope.postMessage({ type: 'result', id: message.id, data: rgba.buffer, ms: elapsed }, [rgba.buffer]);
+    return;
   }
-
-  const rgba = floatOutputToRgba(values, size);
-  scope.postMessage({ type: 'result', id: message.id, data: rgba.buffer, ms: elapsed }, [rgba.buffer]);
+  if (values instanceof Float32Array && values.length >= area * 3) {
+    const rgba = floatOutputToRgba(values, size);
+    scope.postMessage({ type: 'result', id: message.id, data: rgba.buffer, ms: elapsed }, [rgba.buffer]);
+    return;
+  }
+  throw new Error(
+    values
+      ? translateMessage(locale, 'workerUnexpectedOutputSize', {
+          expected: area * 3,
+          actual: values.length,
+        })
+      : translateMessage(locale, 'workerUnsupportedOutput'),
+  );
 }
 
 async function handleRun(message: RunMessage) {

@@ -1,3 +1,4 @@
+import type { ModelInputKind, ModelTensors } from './config';
 import type { Rect } from './types';
 
 const ALPHA_THRESHOLD = 8;
@@ -189,16 +190,54 @@ export function buildSolidMask(maskData: Uint8ClampedArray, size: number): Uint8
 }
 
 /**
- * Builds the NCHW float32 tensor expected by the LaMa ONNX export:
- * channels 0-2 are RGB with masked pixels zeroed, channel 3 is a solid
- * binary mask (0 or 1).
+ * Packs the painted ROI into the tensor set expected by the model's ONNX
+ * export. Every variant starts from the same solid binary mask (1 = repaint);
+ * only the tensor layout and mask polarity differ:
+ * - `lama-packed`: one [1, 4, size, size] float32 — RGB with masked pixels
+ *   zeroed + binary mask channel. LaMa-only packed layout.
+ * - `image-mask-f32`: image [1, 3, size, size] float32 in [0, 1] with RGB
+ *   kept intact + mask [1, 1, size, size] float32, 1 = repaint.
+ * - `image-mask-u8`: image [1, 3, size, size] uint8 raw RGB + INVERTED mask
+ *   [1, 1, size, size] uint8, 255 = keep and 0 = repaint (MI-GAN).
  */
-export function buildModelInput(roiPixels: ImageData, roiMask: ImageData, size: number): Float32Array {
+export function buildModelTensors(
+  roiPixels: ImageData,
+  roiMask: ImageData,
+  size: number,
+  kind: ModelInputKind,
+): ModelTensors {
   const area = size * size;
-  const out = new Float32Array(4 * area);
   const rgb = roiPixels.data;
   const solidMask = buildSolidMask(roiMask.data, size);
 
+  if (kind === 'image-mask-u8') {
+    const image = new Uint8Array(3 * area);
+    const mask = new Uint8Array(area);
+    for (let i = 0; i < area; i += 1) {
+      const base = i * 4;
+      image[i] = rgb[base];
+      image[area + i] = rgb[base + 1];
+      image[area * 2 + i] = rgb[base + 2];
+      // MI-GAN polarity: 255 = keep, 0 = repaint.
+      mask[i] = solidMask[i] === 1 ? 0 : 255;
+    }
+    return { kind, image, mask };
+  }
+
+  if (kind === 'image-mask-f32') {
+    const image = new Float32Array(3 * area);
+    const mask = new Float32Array(area);
+    for (let i = 0; i < area; i += 1) {
+      const base = i * 4;
+      image[i] = rgb[base] / 255;
+      image[area + i] = rgb[base + 1] / 255;
+      image[area * 2 + i] = rgb[base + 2] / 255;
+      mask[i] = solidMask[i] === 1 ? 1 : 0;
+    }
+    return { kind, image, mask };
+  }
+
+  const out = new Float32Array(4 * area);
   for (let i = 0; i < area; i += 1) {
     const masked = solidMask[i] === 1;
     const base = i * 4;
@@ -206,6 +245,20 @@ export function buildModelInput(roiPixels: ImageData, roiMask: ImageData, size: 
     out[area + i] = masked ? 0 : rgb[base + 1] / 255;
     out[area * 2 + i] = masked ? 0 : rgb[base + 2] / 255;
     out[area * 3 + i] = masked ? 1 : 0;
+  }
+  return { kind: 'lama-packed', input: out };
+}
+
+/** Converts a uint8 [1, 3, size, size] NCHW output into a visible RGBA buffer. */
+export function uint8OutputToRgba(values: Uint8Array, size: number): Uint8ClampedArray {
+  const area = size * size;
+  const out = new Uint8ClampedArray(area * 4);
+
+  for (let i = 0; i < area; i += 1) {
+    out[i * 4] = values[i];
+    out[i * 4 + 1] = values[area + i];
+    out[i * 4 + 2] = values[area * 2 + i];
+    out[i * 4 + 3] = 255;
   }
 
   return out;

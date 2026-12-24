@@ -2,14 +2,17 @@
  * Model registry data. Download links, names, sizes only —
  * types, descriptions (i18n) and helpers live in `src/lib/config.ts`.
  */
+import type { ModelDescriptor } from '../lib/config';
 
-export const MODELS = [
+export const MODELS: ModelDescriptor[] = [
   {
     id: 'lama-512-int8',
     label: 'LaMa 512 · INT8',
     name: 'lama_512_int8.onnx',
     inputSize: 512,
     expectedBytes: 62_074_990,
+    input: 'lama-packed',
+    descKey: 'modelDescLamaInt8',
     sources: 'https://huggingface.co/g-ronimo/lama/resolve/main/lama_512_int8.onnx',
     mirrors: ['https://www.modelscope.cn/models/Rokaa111/lama/resolve/master/lama_512_int8.onnx'],
   },
@@ -19,7 +22,21 @@ export const MODELS = [
     name: 'lama_512_fp16.onnx',
     inputSize: 512,
     expectedBytes: 106_559_381,
+    input: 'lama-packed',
+    descKey: 'modelDescLamaFp16',
     sources: 'https://huggingface.co/g-ronimo/lama/resolve/main/lama_512_fp16.onnx',
     mirrors: ['https://www.modelscope.cn/models/Rokaa111/lama/resolve/master/lama_512_fp16.onnx'],
+  },
+  {
+    id: 'migan-512',
+    label: 'MI-GAN 512',
+    name: 'migan.onnx',
+    inputSize: 512,
+    expectedBytes: 29_546_882,
+    // MI-GAN takes raw uint8 RGB plus an INVERTED mask (255 = keep, 0 = repaint).
+    input: 'image-mask-u8',
+    descKey: 'modelDescMigan',
+    sources: 'https://huggingface.co/andraniksargsyan/migan/resolve/main/migan.onnx',
+    mirrors: ['https://hf-mirror.com/andraniksargsyan/migan/resolve/main/migan.onnx'],
   },
 ];

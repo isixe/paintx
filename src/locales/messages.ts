@@ -4,7 +4,7 @@ const zh = {
   appSubtitle: '浏览器本地水印擦除 · 蒙版修复',
   metaTitle: 'PaintX · 浏览器本地水印擦除与蒙版修复',
   metaDescription:
-    '在浏览器中本地擦除水印与杂物：涂抹蒙版，LaMa 模型通过 onnxruntime-web 在本机 WASM 中补全画面，图片不会上传。',
+    '在浏览器中本地擦除水印与杂物：涂抹蒙版，AI 修复模型通过 onnxruntime-web 在本机 WASM 中补全画面，图片不会上传。',
   metaSettingsTitle: '设置 · PaintX',
   metaSettingsDescription: '管理 PaintX 浏览器本地水印擦除工具的模型来源、本地缓存与界面主题。',
   settingsTitle: '设置',
@@ -32,7 +32,7 @@ const zh = {
 
   emptyTitle: '擦除水印，修复画面',
   emptyDescription:
-    '上传图片，涂抹想去掉的区域，LaMa 模型会在浏览器里补全背景。全程本地完成，图片不会离开你的设备。',
+    '上传图片，涂抹想去掉的区域，AI 修复模型会在浏览器里补全背景。全程本地完成，图片不会离开你的设备。',
   emptyDropPrefix: '拖拽图片到这里，或',
   emptyDropAction: '点击选择',
   emptyFormats: '支持 PNG · JPEG · WebP · AVIF，也支持 Ctrl+V 粘贴',
@@ -171,7 +171,7 @@ const zh = {
 
   sectionModel: '模型与推理',
   sectionModelDescription: '来源、文件与运行状态',
-  sectionModelIntro: '管理浏览器内的 LaMa ONNX 模型来源与 WASM 运行状态。',
+  sectionModelIntro: '管理浏览器内的 ONNX 修复模型来源与 WASM 运行状态。',
   sectionPerformance: '性能',
   sectionPerformanceDescription: 'GPU 加速与推理后端',
   sectionPerformanceIntro: '配置推理后端。GPU 加速默认开启，GPU 不可用或初始化失败时自动回退到 CPU 并发。',
@@ -209,8 +209,9 @@ const zh = {
   settingsSidebarDescription: '管理模型、缓存与界面偏好',
   settingsNav: '设置导航',
   setDefaultModel: '将 {label} 设为默认模型',
-  modelDescInt8: '速度快，推荐日常使用',
-  modelDescFp16: '精度更高，下载体积更大',
+  modelDescLamaInt8: '速度快，推荐日常使用',
+  modelDescLamaFp16: '精度更高，下载体积更大',
+  modelDescMigan: '体积最小、速度最快，适合批量处理',
   modelDownload: '下载 {label}',
   modelDelete: '删除 {label}',
   downloadProgressAria: '{label} 下载进度',
@@ -304,7 +305,7 @@ const en: Record<MessageKey, string> = {
   appSubtitle: 'Local watermark removal & mask inpainting',
   metaTitle: 'PaintX · Local Watermark Removal & Mask Inpainting',
   metaDescription:
-    'Remove watermarks and unwanted objects locally in your browser. Paint a mask and let LaMa restore the image with onnxruntime-web WASM. Images are never uploaded.',
+    'Remove watermarks and unwanted objects locally in your browser. Paint a mask and let an AI inpainting model restore the image with onnxruntime-web WASM. Images are never uploaded.',
   metaSettingsTitle: 'Settings · PaintX',
   metaSettingsDescription:
     'Manage model sources, local cache, and interface theme for PaintX local watermark removal.',
@@ -333,7 +334,7 @@ const en: Record<MessageKey, string> = {
 
   emptyTitle: 'Erase watermarks, restore the image',
   emptyDescription:
-    'Upload an image and paint over what you want gone. The LaMa model fills in the background right in your browser. Everything stays on your device.',
+    'Upload an image and paint over what you want gone. The AI inpainting model fills in the background right in your browser. Everything stays on your device.',
   emptyDropPrefix: 'Drag an image here, or',
   emptyDropAction: 'click to choose',
   emptyFormats: 'Supports PNG · JPEG · WebP · AVIF, or paste with Ctrl+V',
@@ -472,7 +473,7 @@ const en: Record<MessageKey, string> = {
 
   sectionModel: 'Models & inference',
   sectionModelDescription: 'Sources, files and runtime status',
-  sectionModelIntro: 'Manage LaMa ONNX model sources and WASM runtime status in your browser.',
+  sectionModelIntro: 'Manage ONNX inpainting model sources and WASM runtime status in your browser.',
   sectionPerformance: 'Performance',
   sectionPerformanceDescription: 'GPU acceleration and inference backend',
   sectionPerformanceIntro:
@@ -512,8 +513,9 @@ const en: Record<MessageKey, string> = {
   settingsSidebarDescription: 'Manage models, cache, and interface preferences',
   settingsNav: 'Settings navigation',
   setDefaultModel: 'Set {label} as default model',
-  modelDescInt8: 'Fast, recommended for everyday use',
-  modelDescFp16: 'Higher accuracy, larger download',
+  modelDescLamaInt8: 'Fast, recommended for everyday use',
+  modelDescLamaFp16: 'Higher accuracy, larger download',
+  modelDescMigan: 'Smallest and fastest, ideal for batch jobs',
   modelDownload: 'Download {label}',
   modelDelete: 'Delete {label}',
   downloadProgressAria: '{label} download progress',

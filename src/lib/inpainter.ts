@@ -1,4 +1,4 @@
-import { ORT_ASSET_BASE } from './config';
+import { ORT_ASSET_BASE, type ModelTensors } from './config';
 import { getLocale, t } from './i18n';
 
 export type InferenceProvider = 'webgpu' | 'wasm';
@@ -161,7 +161,7 @@ export class Inpainter {
     return readyPromise;
   }
 
-  run(input: Float32Array, size: number): Promise<{ data: Uint8ClampedArray<ArrayBuffer>; ms: number }> {
+  run(tensors: ModelTensors, size: number): Promise<{ data: Uint8ClampedArray<ArrayBuffer>; ms: number }> {
     if (!this.worker || !this.ready) {
       return Promise.reject(new Error(t('errInferenceNotReady')));
     }
@@ -170,7 +170,24 @@ export class Inpainter {
       this.pending.set(id, { resolve, reject });
     });
 
-    this.worker.postMessage({ type: 'run', id, input: input.buffer, size }, [input.buffer]);
+    const transfer: Transferable[] = [];
+    let message: Record<string, unknown>;
+    if (tensors.kind === 'lama-packed') {
+      transfer.push(tensors.input.buffer);
+      message = { type: 'run', id, kind: tensors.kind, size, image: tensors.input.buffer };
+    } else {
+      transfer.push(tensors.image.buffer, tensors.mask.buffer);
+      message = {
+        type: 'run',
+        id,
+        kind: tensors.kind,
+        size,
+        image: tensors.image.buffer,
+        mask: tensors.mask.buffer,
+      };
+    }
+
+    this.worker.postMessage(message, transfer);
     return promise;
   }
 

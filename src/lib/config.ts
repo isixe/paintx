@@ -1,24 +1,48 @@
 /**
- * Model registry. Each entry is an ONNX export of LaMa (Large-Mask
- * inpainting) with a fixed square input and FFTs rewritten as matmuls,
- * which makes it practical to run on onnxruntime-web's WASM backend.
- *
- * Input : [1, 4, size, size] float32 — RGB (masked pixels zeroed) + binary mask
- * Output: [1, 3, size, size] float32 — RGB in [0, 1]
+ * Model registry. Each entry is an ONNX inpainting export runnable on
+ * onnxruntime-web's WASM/WebGPU backends.
  *
  * Raw model data (links, names, sizes, descriptions) lives in `src/config/models.ts`.
  */
+
+/**
+ * How the pipeline packs the painted ROI into ONNX input tensors.
+ * Mask conventions differ per export and are called out explicitly:
+ * - `lama-packed`: one [1, 4, size, size] float32 tensor — RGB with masked
+ *   pixels zeroed + binary mask channel (1 = repaint). LaMa-only layout.
+ * - `image-mask-f32`: image [1, 3, size, size] float32 in [0, 1] (RGB kept
+ *   intact) + mask [1, 1, size, size] float32 where 1 = repaint.
+ * - `image-mask-u8`: image [1, 3, size, size] uint8 raw RGB + INVERTED mask
+ *   [1, 1, size, size] uint8 where 255 = keep and 0 = repaint (MI-GAN).
+ */
+export type ModelInputKind = 'lama-packed' | 'image-mask-f32' | 'image-mask-u8';
+
+/** i18n message keys allowed as a model description. */
+export type ModelDescKey = 'modelDescLamaInt8' | 'modelDescLamaFp16' | 'modelDescMigan';
+
 export interface ModelDescriptor {
   id: string;
   label: string;
   name: string;
   inputSize: number;
   expectedBytes: number;
+  input: ModelInputKind;
+  /** i18n key of the one-line description shown in settings. */
+  descKey: ModelDescKey;
   /** Primary download URL. */
   sources: string;
   /** Fallback download URLs tried after `sources`. */
   mirrors: string[];
 }
+
+/**
+ * Tensor payload handed from the pipeline to the inference worker. `size` is
+ * the square edge shared by all tensors of one run.
+ */
+export type ModelTensors =
+  | { kind: 'lama-packed'; input: Float32Array }
+  | { kind: 'image-mask-f32'; image: Float32Array; mask: Float32Array }
+  | { kind: 'image-mask-u8'; image: Uint8Array; mask: Uint8Array };
 
 import { MODELS as MODEL_DATA } from '../config/models';
 

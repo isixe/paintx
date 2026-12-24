@@ -1,21 +1,21 @@
-import { MODEL_INPUT_SIZE } from './config';
+import { MODEL_INPUT_SIZE, type ModelDescriptor } from './config';
 import { t } from './i18n';
 import type { Inpainter } from './inpainter';
-import { buildModelInput, composeResult, computeRoi, getMaskBounds } from './mask';
+import { buildModelTensors, composeResult, computeRoi, getMaskBounds } from './mask';
 import type { InpaintOutcome } from './types';
 
 export interface InpaintOptions {
   bitmap: ImageBitmap;
   maskCanvas: HTMLCanvasElement;
   inpainter: Inpainter;
-  size?: number;
+  model: ModelDescriptor;
   featherPx?: number;
   onStage?: (stage: 'prepare' | 'inference') => void;
 }
 
 export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutcome> {
-  const { bitmap, maskCanvas, inpainter, onStage } = options;
-  const size = options.size ?? MODEL_INPUT_SIZE;
+  const { bitmap, maskCanvas, inpainter, model, onStage } = options;
+  const size = model.inputSize ?? MODEL_INPUT_SIZE;
 
   const bounds = getMaskBounds(maskCanvas);
   if (!bounds) {
@@ -45,10 +45,10 @@ export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutc
 
   const roiPixels = roiCtx.getImageData(0, 0, size, size);
   const roiMask = maskCtx.getImageData(0, 0, size, size);
-  const input = buildModelInput(roiPixels, roiMask, size);
+  const tensors = buildModelTensors(roiPixels, roiMask, size, model.input);
 
   onStage?.('inference');
-  const { data, ms } = await inpainter.run(input, size);
+  const { data, ms } = await inpainter.run(tensors, size);
 
   const patch512 = document.createElement('canvas');
   patch512.width = size;

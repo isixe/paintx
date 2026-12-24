@@ -548,7 +548,7 @@ onBeforeUnmount(() => {
                   <div class="min-w-0 flex-1">
                     <span class="block text-[15px] font-medium text-foreground">{{ model.label }}</span>
                     <span class="mt-1 block text-[12px] leading-relaxed text-muted-foreground">
-                      {{ model.id === 'lama-512-fp16' ? t('modelDescFp16') : t('modelDescInt8') }}
+                      {{ t(model.descKey) }}
                     </span>
                     <div
                       v-if="modelTasks[model.id].status === 'downloading'"
