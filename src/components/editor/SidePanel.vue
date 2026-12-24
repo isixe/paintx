@@ -128,8 +128,8 @@ function onFormatChange(value: string) {
 </script>
 
 <template>
-  <div class="flex h-full flex-col bg-white">
-    <div class="flex shrink-0 flex-col gap-2 border-b border-border/70 bg-white p-3">
+  <div class="h-full overflow-y-auto bg-white">
+    <div class="flex flex-col gap-2 border-b border-border/70 bg-white p-3">
       <Button class="w-full text-[14px]" :disabled="processDisabled" @click="emit('process')">
         <LoaderCircle v-if="props.processing" class="size-4 animate-spin" />
         <Sparkles v-else class="size-4" />
@@ -191,7 +191,7 @@ function onFormatChange(value: string) {
       </Button>
     </div>
 
-    <div class="flex-1 space-y-6 overflow-y-auto p-4">
+    <div class="space-y-6 p-4">
       <section class="space-y-3">
         <div>
           <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideModel') }}</span>
