@@ -272,7 +272,7 @@ onBeforeUnmount(() => {
                 :href="release.html_url"
                 target="_blank"
                 rel="noopener noreferrer"
-                :class="cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5')"
+                class="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
               >
                 <ExternalLink class="size-3.5" />
                 {{ t('viewOnGithub') }}
