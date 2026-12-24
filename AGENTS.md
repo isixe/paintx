@@ -26,7 +26,7 @@ paintx/
 │   └── workers/       # Web Worker for ONNX inference (inpaint.worker.ts)
 ├── electron/          # Electron main process shell (main.cjs)
 ├── scripts/           # copy-ort.mjs
-├── public/            # favicon.svg (ort/ and models/ are gitignored/generated locally)
+├── public/            # favicon.ico (ort/ and models/ are gitignored/generated locally)
 ├── astro.config.mjs   # Astro + Vue + Tailwind, COOP/COEP headers
 ├── netlify.toml       # Web deployment headers/build
 ├── .github/workflows/ # Release workflow for tagged versions

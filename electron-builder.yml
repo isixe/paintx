@@ -7,6 +7,7 @@ files:
   - electron/**
   - package.json
 win:
+  icon: public/favicon.ico
   target:
     - target: portable
       arch:
@@ -21,6 +22,7 @@ nsis:
   oneClick: false
   allowToChangeInstallationDirectory: true
 linux:
+  icon: public/favicon.png
   target:
     - target: AppImage
       arch:
@@ -33,6 +35,7 @@ linux:
 deb:
   artifactName: PaintX-${version}-${arch}.deb
 mac:
+  icon: public/favicon.png
   target:
     - target: dmg
       arch:

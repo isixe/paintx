@@ -14,6 +14,7 @@ const MIME_TYPES = new Map([
   ['.css', 'text/css; charset=utf-8'],
   ['.svg', 'image/svg+xml'],
   ['.png', 'image/png'],
+  ['.ico', 'image/x-icon'],
   ['.json', 'application/json; charset=utf-8'],
   ['.onnx', 'application/octet-stream'],
 ]);
@@ -75,6 +76,7 @@ async function createWindow() {
     width: 1280,
     height: 800,
     autoHideMenuBar: true,
+    icon: path.join(DIST_DIR, 'favicon.ico'),
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,

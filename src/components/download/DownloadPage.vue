@@ -8,7 +8,6 @@ import {
   LoaderCircle,
   Moon,
   RefreshCw,
-  Sparkles,
   Sun,
 } from '@lucide/vue';
 import GithubIcon from '@/components/ui/GithubIcon.vue';
@@ -168,10 +167,8 @@ onBeforeUnmount(() => {
           class="flex min-w-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
           :aria-label="t('ariaBackEditor')"
         >
-          <div
-            class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/15 text-primary"
-          >
-            <Sparkles class="size-4" />
+          <div class="flex size-14 shrink-0 items-center justify-center">
+            <img src="/favicon.ico" alt="" class="size-14" />
           </div>
           <div class="min-w-0 leading-tight">
             <div class="flex items-center gap-1.5">

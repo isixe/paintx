@@ -968,10 +968,8 @@ onBeforeUnmount(() => {
       class="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 bg-background/80 px-3 backdrop-blur-xl sm:px-4"
     >
       <div class="flex min-w-0 items-center gap-2.5">
-        <div
-          class="flex size-8 shrink-0 items-center justify-center rounded-lg border border-primary/30 bg-primary/15 text-primary"
-        >
-          <Sparkles class="size-4" />
+        <div class="flex size-14 shrink-0 items-center justify-center">
+          <img src="/favicon.ico" alt="" class="size-14" />
         </div>
         <div class="min-w-0 leading-tight">
           <div class="flex items-center gap-1.5">
