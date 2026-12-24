@@ -1065,10 +1065,10 @@ onBeforeUnmount(() => {
 
       <div
         v-if="items.length > 1"
-        class="flex shrink-0 justify-center bg-background/95 px-3 py-2 lg:absolute lg:bottom-3 lg:left-[calc((100%-21.5rem)/2)] lg:z-10 lg:-translate-x-1/2 lg:bg-transparent lg:p-0"
+        class="flex shrink-0 justify-center lg:absolute lg:bottom-3 lg:left-[calc((100%-21.5rem)/2)] lg:z-10 lg:-translate-x-1/2"
       >
         <div
-          class="flex max-w-full items-center gap-1.5 overflow-x-auto rounded-xl border border-border/80 bg-card/90 p-1.5 shadow-xl backdrop-blur-xl [scrollbar-width:none] lg:max-w-[min(36vw,22rem)] [&::-webkit-scrollbar]:hidden"
+          class="flex max-w-full items-center gap-1.5 overflow-x-auto [scrollbar-width:none] lg:max-w-[min(36vw,22rem)] lg:rounded-xl lg:border lg:border-border/80 lg:bg-card/90 lg:p-1.5 lg:shadow-xl lg:backdrop-blur-xl [&::-webkit-scrollbar]:hidden"
           role="tablist"
           :aria-label="t('imageList')"
         >
