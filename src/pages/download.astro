@@ -1,0 +1,11 @@
+---
+import Layout from '@/layouts/Layout.astro';
+import AppShell from '@/components/AppShell.vue';
+---
+
+<Layout
+  title="下载 · PaintX"
+  description="从 GitHub Release 获取 PaintX 桌面端安装包，支持 Windows、Linux 与 macOS。"
+>
+  <AppShell client:only="vue" transition:persist="app-shell" />
+</Layout>

@@ -13,6 +13,7 @@ import {
   HardDrive,
   Info,
   LoaderCircle,
+  MonitorDown,
   Moon,
   Package,
   Palette,
@@ -446,6 +447,16 @@ onBeforeUnmount(() => {
           <ArrowLeft class="size-4" />
           <span class="hidden sm:inline">{{ t('backToEditor') }}</span>
           <span class="sm:hidden">{{ t('back') }}</span>
+        </a>
+
+        <a
+          href="/download"
+          :class="cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5 text-[12px]')"
+          :title="t('downloadDesktop')"
+          :aria-label="t('downloadDesktop')"
+        >
+          <MonitorDown class="size-4" />
+          <span class="hidden sm:inline">{{ t('downloadDesktop') }}</span>
         </a>
 
         <a

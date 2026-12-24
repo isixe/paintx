@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue';
+import DownloadPage from '@/components/download/DownloadPage.vue';
 import EditorApp from '@/components/editor/EditorApp.vue';
 import SettingsPage from '@/components/settings/SettingsPage.vue';
 
-type AppView = 'editor' | 'settings';
+type AppView = 'editor' | 'settings' | 'download';
 
 function viewFromLocation(): AppView {
+  if (window.location.pathname.startsWith('/download')) return 'download';
   return window.location.pathname.startsWith('/settings') ? 'settings' : 'editor';
 }
 
@@ -15,6 +17,7 @@ const view = ref<AppView>(viewFromLocation());
 const visited = ref<Record<AppView, boolean>>({
   editor: view.value === 'editor',
   settings: view.value === 'settings',
+  download: view.value === 'download',
 });
 
 watch(view, (next) => {
@@ -36,4 +39,5 @@ onBeforeUnmount(() => {
 <template>
   <EditorApp v-if="visited.editor" v-show="view === 'editor'" :active="view === 'editor'" />
   <SettingsPage v-if="visited.settings" v-show="view === 'settings'" />
+  <DownloadPage v-if="visited.download" v-show="view === 'download'" />
 </template>

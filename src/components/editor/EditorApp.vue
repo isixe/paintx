@@ -8,6 +8,7 @@ import {
   Cpu,
   Info,
   LoaderCircle,
+  MonitorDown,
   Moon,
   Settings2,
   Sparkles,
@@ -1005,6 +1006,16 @@ onBeforeUnmount(() => {
           <span :class="cn('size-1.5 rounded-full', modelBadge.dot)" />
           <span :class="cn('hidden sm:inline', modelBadge.tone)">{{ modelBadge.text }}</span>
           <Settings2 class="size-3.5 text-muted-foreground" />
+        </a>
+
+        <a
+          href="/download"
+          class="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-card/60 px-3 text-[12px] transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+          :title="t('downloadDesktop')"
+          :aria-label="t('downloadDesktop')"
+        >
+          <MonitorDown class="size-3.5 text-muted-foreground" />
+          <span class="hidden sm:inline">{{ t('downloadDesktop') }}</span>
         </a>
 
         <a
