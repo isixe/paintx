@@ -73,6 +73,14 @@ const isDesktop = isDesktopApp();
 const sections = computed(() => {
   const allSections = [
     {
+      id: 'general' as const,
+      label: t('sectionGeneral'),
+      description: t('sectionGeneralDescription'),
+      heading: t('sectionGeneral'),
+      intro: t('sectionGeneralIntro'),
+      icon: Settings2,
+    },
+    {
       id: 'model' as const,
       label: t('sectionModel'),
       description: t('sectionModelDescription'),
@@ -87,14 +95,6 @@ const sections = computed(() => {
       heading: t('sectionPerformance'),
       intro: t('sectionPerformanceIntro'),
       icon: Zap,
-    },
-    {
-      id: 'general' as const,
-      label: t('sectionGeneral'),
-      description: t('sectionGeneralDescription'),
-      heading: t('sectionGeneral'),
-      intro: t('sectionGeneralIntro'),
-      icon: Settings2,
     },
     {
       id: 'appearance' as const,
