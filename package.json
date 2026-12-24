@@ -18,7 +18,7 @@
     "format:check": "prettier --check .",
     "ort:copy": "node scripts/copy-ort.mjs",
     "electron:start": "npm run build && electron .",
-    "electron:build": "npm run build && electron-builder --win portable"
+    "electron:build": "npm run build && electron-builder --win portable nsis"
   },
   "dependencies": {
     "@astrojs/vue": "^7.1.7",

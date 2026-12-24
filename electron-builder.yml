@@ -11,8 +11,15 @@ win:
     - target: portable
       arch:
         - x64
+    - target: nsis
+      arch:
+        - x64
 portable:
   artifactName: PaintX-${version}-portable.exe
+nsis:
+  artifactName: PaintX-${version}-setup.exe
+  oneClick: false
+  allowToChangeInstallationDirectory: true
 linux:
   target:
     - target: AppImage
