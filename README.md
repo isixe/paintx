@@ -70,22 +70,6 @@ Then open <http://localhost:4321>.
 | `npm run electron:start` | Build the web app and launch the Electron shell |
 | `npm run electron:build` | Build Windows portable / NSIS packages          |
 
-## Desktop app
-
-Desktop packages are built with Electron and published on GitHub Releases.
-
-| Platform | Formats              |
-| -------- | -------------------- |
-| Windows  | Portable, NSIS setup |
-| Linux    | AppImage, deb        |
-| macOS    | dmg                  |
-
-Pushing a `v*` tag triggers the release workflow, which builds and publishes the desktop assets. The in-app download page links to the matching assets for your platform.
-
-## Deployment
-
-The web app is a static site and can be hosted anywhere. Multi-threaded WASM requires `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` response headers. The repository ships with a Netlify configuration that already sets these headers.
-
 ## Project structure
 
 ```

@@ -70,29 +70,6 @@ npm run dev
 | `npm run electron:start` | 构建 Web 应用并启动 Electron 壳     |
 | `npm run electron:build` | 构建 Windows portable / NSIS 安装包 |
 
-## 桌面端
-
-桌面端基于 Electron 构建，并发布到 GitHub Release。
-
-| 平台    | 格式                  |
-| ------- | --------------------- |
-| Windows | Portable、NSIS 安装包 |
-| Linux   | AppImage、deb         |
-| macOS   | dmg                   |
-
-推送 `v*` 标签会触发发布流程，自动构建并上传桌面端产物。应用内的下载页会根据当前系统提供对应平台的安装包链接。
-
-## 部署
-
-Web 端是纯静态站点，可部署到任意支持静态托管的服务。启用多线程 WASM 需要以下响应头：
-
-```
-Cross-Origin-Opener-Policy: same-origin
-Cross-Origin-Embedder-Policy: require-corp
-```
-
-仓库已内置 Netlify 配置，可直接使用。
-
 ## 项目结构
 
 ```
