@@ -3,6 +3,7 @@ import { onBeforeUnmount, ref, watch } from 'vue';
 import DownloadPage from '@/components/download/DownloadPage.vue';
 import EditorApp from '@/components/editor/EditorApp.vue';
 import SettingsPage from '@/components/settings/SettingsPage.vue';
+import UpdateNotice from '@/components/update/UpdateNotice.vue';
 
 type AppView = 'editor' | 'settings' | 'download';
 
@@ -40,4 +41,5 @@ onBeforeUnmount(() => {
   <EditorApp v-if="visited.editor" v-show="view === 'editor'" :active="view === 'editor'" />
   <SettingsPage v-if="visited.settings" v-show="view === 'settings'" />
   <DownloadPage v-if="visited.download" v-show="view === 'download'" />
+  <UpdateNotice />
 </template>

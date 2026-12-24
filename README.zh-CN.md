@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/favicon.ico" width="120" alt="PaintX" />
+<img src="public/favicon.ico" width="180" alt="PaintX" />
 
 # PaintX
 
