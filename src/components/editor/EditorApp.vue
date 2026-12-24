@@ -1015,61 +1015,6 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <div v-if="items.length > 1" class="absolute bottom-14 left-1/2 z-10 -translate-x-1/2 sm:bottom-3">
-          <div
-            class="flex max-w-[min(calc(100vw-2rem),24rem)] items-center gap-1.5 overflow-x-auto rounded-xl border border-border/80 bg-card/90 p-1.5 shadow-xl backdrop-blur-xl [scrollbar-width:none] sm:max-w-[min(36vw,22rem)] [&::-webkit-scrollbar]:hidden"
-            role="tablist"
-            :aria-label="t('imageList')"
-          >
-            <div v-for="(item, index) in items" :key="item.id" class="group relative shrink-0">
-              <button
-                type="button"
-                role="tab"
-                :aria-selected="index === activeIndex"
-                :aria-label="item.source.name"
-                :title="item.source.name"
-                class="relative block size-11 overflow-hidden rounded-lg border-2 bg-muted transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-                :class="
-                  index === activeIndex
-                    ? 'border-primary shadow-sm'
-                    : 'border-transparent opacity-75 hover:opacity-100'
-                "
-                @click="activateIndex(index)"
-              >
-                <img
-                  :src="item.previewUrl"
-                  :alt="item.source.name"
-                  class="size-full object-cover"
-                  draggable="false"
-                />
-                <span
-                  v-if="item.status === 'processing'"
-                  class="absolute inset-0 flex items-center justify-center bg-black/45 text-white"
-                >
-                  <LoaderCircle class="size-4 animate-spin" />
-                </span>
-                <span
-                  v-else-if="item.result"
-                  class="absolute right-1 bottom-1 size-2 rounded-full bg-success ring-2 ring-card"
-                />
-                <span
-                  v-if="item.status === 'error'"
-                  class="absolute top-1 left-1 size-2 rounded-full bg-destructive ring-2 ring-card"
-                />
-              </button>
-              <button
-                v-if="!anyProcessing"
-                type="button"
-                class="absolute -top-1.5 -right-1.5 hidden size-4 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:bg-destructive hover:text-white group-focus-within:flex group-hover:flex"
-                :aria-label="t('removeImage', { name: item.source.name })"
-                @click.stop="removeItem(index)"
-              >
-                <X class="size-2.5" />
-              </button>
-            </div>
-          </div>
-        </div>
-
         <div
           v-if="source"
           class="absolute right-3 bottom-3 z-10 flex items-center gap-0.5 rounded-lg border border-border/80 bg-card/90 p-1 shadow-xl backdrop-blur-xl"
@@ -1117,6 +1062,64 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </main>
+
+      <div
+        v-if="items.length > 1"
+        class="flex shrink-0 justify-center bg-background/95 px-3 py-2 lg:absolute lg:bottom-3 lg:left-[calc((100%-21.5rem)/2)] lg:z-10 lg:-translate-x-1/2 lg:bg-transparent lg:p-0"
+      >
+        <div
+          class="flex max-w-full items-center gap-1.5 overflow-x-auto rounded-xl border border-border/80 bg-card/90 p-1.5 shadow-xl backdrop-blur-xl [scrollbar-width:none] lg:max-w-[min(36vw,22rem)] [&::-webkit-scrollbar]:hidden"
+          role="tablist"
+          :aria-label="t('imageList')"
+        >
+          <div v-for="(item, index) in items" :key="item.id" class="group relative shrink-0">
+            <button
+              type="button"
+              role="tab"
+              :aria-selected="index === activeIndex"
+              :aria-label="item.source.name"
+              :title="item.source.name"
+              class="relative block size-11 overflow-hidden rounded-lg border-2 bg-muted transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+              :class="
+                index === activeIndex
+                  ? 'border-primary shadow-sm'
+                  : 'border-transparent opacity-75 hover:opacity-100'
+              "
+              @click="activateIndex(index)"
+            >
+              <img
+                :src="item.previewUrl"
+                :alt="item.source.name"
+                class="size-full object-cover"
+                draggable="false"
+              />
+              <span
+                v-if="item.status === 'processing'"
+                class="absolute inset-0 flex items-center justify-center bg-black/45 text-white"
+              >
+                <LoaderCircle class="size-4 animate-spin" />
+              </span>
+              <span
+                v-else-if="item.result"
+                class="absolute right-1 bottom-1 size-2 rounded-full bg-success ring-2 ring-card"
+              />
+              <span
+                v-if="item.status === 'error'"
+                class="absolute top-1 left-1 size-2 rounded-full bg-destructive ring-2 ring-card"
+              />
+            </button>
+            <button
+              v-if="!anyProcessing"
+              type="button"
+              class="absolute -top-1.5 -right-1.5 hidden size-4 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:bg-destructive hover:text-white group-focus-within:flex group-hover:flex"
+              :aria-label="t('removeImage', { name: item.source.name })"
+              @click.stop="removeItem(index)"
+            >
+              <X class="size-2.5" />
+            </button>
+          </div>
+        </div>
+      </div>
 
       <aside v-if="source" class="hidden w-[21.5rem] shrink-0 border-l border-border/80 bg-white lg:block">
         <SidePanel
