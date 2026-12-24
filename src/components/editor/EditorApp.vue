@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import {
   Check,
   CircleExclamationPoint,
   Cpu,
-  Eye,
   Info,
   LoaderCircle,
   Moon,
@@ -12,6 +11,7 @@ import {
   Sparkles,
   Sun,
   CloudUpload,
+  X,
   ZoomIn,
   ZoomOut,
 } from '@lucide/vue';
@@ -22,6 +22,7 @@ import CanvasStage from '@/components/editor/CanvasStage.vue';
 import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
 import GithubIcon from '@/components/ui/GithubIcon.vue';
 import LanguageMenu from '@/components/ui/LanguageMenu.vue';
+import Slider from '@/components/ui/Slider.vue';
 import { cn } from '@/lib/cn';
 import { ACCEPTED_IMAGE_TYPES, DEFAULT_MODEL_ID, MODELS, getModelById } from '@/lib/config';
 import { gpuAcceleration, initGpuAcceleration, setGpuAcceleration } from '@/lib/acceleration';
@@ -39,16 +40,51 @@ interface Props {
   active?: boolean;
 }
 
+interface BatchItem {
+  id: number;
+  source: ImageSource;
+  result: ImageBitmap | null;
+  /** Mask snapshot scaled to the item's image dimensions. */
+  maskBlob: Blob | null;
+  hasMask: boolean;
+  status: 'idle' | 'processing' | 'done' | 'error';
+  stage: 'prepare' | 'inference' | null;
+  inferenceMs: number | null;
+  error: string | null;
+  previewUrl: string;
+}
+
+type ItemRunResult = { ok: true; ms: number } | { ok: false; error: unknown };
+
 const props = defineProps<Props>();
 
 const rootRef = ref<HTMLDivElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const canvasStage = ref<InstanceType<typeof CanvasStage> | null>(null);
 
-const source = shallowRef<ImageSource | null>(null);
-const displayImage = shallowRef<ImageBitmap | null>(null);
-const resultBitmap = shallowRef<ImageBitmap | null>(null);
-const showOriginal = ref(false);
+const items = ref<BatchItem[]>([]);
+const activeIndex = ref(0);
+let nextItemId = 1;
+let switchToken = 0;
+const switching = ref(false);
+
+const activeItem = computed<BatchItem | null>(() => items.value[activeIndex.value] ?? null);
+const source = computed(() => activeItem.value?.source ?? null);
+const resultBitmap = computed(() => activeItem.value?.result ?? null);
+const displayImage = computed(() => {
+  const item = activeItem.value;
+  return item ? (item.result ?? item.source.bitmap) : null;
+});
+const hasMask = computed(() => activeItem.value?.hasMask ?? false);
+const processing = computed(() => activeItem.value?.status === 'processing');
+const stage = computed(() => activeItem.value?.stage ?? null);
+const lastInferenceMs = computed(() => activeItem.value?.inferenceMs ?? null);
+
+// 1 = full result, 0 = full original; values in between split the canvas along the compare axis.
+const compareAmount = ref(1);
+const viewingOriginal = computed(
+  () => Boolean(resultBitmap.value && source.value) && compareAmount.value <= 0.001,
+);
 
 const tool = ref<ToolMode>('brush');
 // Mobile viewports switch at the lg breakpoint; touch screens need a larger brush.
@@ -57,7 +93,6 @@ const featherPx = ref(0);
 const outputFormat = ref<string>('image/png');
 const quality = ref(92);
 
-const hasMask = ref(false);
 const historyState = reactive({ canUndo: false, canRedo: false });
 const viewInfo = reactive({
   zoom: 1,
@@ -81,9 +116,12 @@ const threadCount = ref(detectThreads());
 const isolated = ref(typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated);
 const provider = ref<InferenceProvider>('wasm');
 
-const processing = ref(false);
-const stage = ref<'prepare' | 'inference' | null>(null);
-const lastInferenceMs = ref<number | null>(null);
+const batchRunning = ref(false);
+const batchTotal = ref(0);
+const batchFinished = ref(0);
+const anyProcessing = computed(
+  () => batchRunning.value || items.value.some((item) => item.status === 'processing'),
+);
 
 const dragActive = ref(false);
 const loadingImage = ref(false);
@@ -96,6 +134,14 @@ let modelAbort: AbortController | null = null;
 let modelToken = 0;
 let inpainter = new Inpainter();
 
+// Extra inference workers used to process a batch of images in parallel.
+const extraInpainters: Inpainter[] = [];
+const busyWorkers = new Set<Inpainter>();
+let workerWaiters: Array<() => void> = [];
+let creatingWorker: Promise<Inpainter> | null = null;
+let extraWorkerFailed = false;
+let modelBackup: ArrayBuffer | null = null;
+
 type ProgressFn = (loaded: number, total: number) => void;
 type ModelLoader = (
   onProgress: ProgressFn,
@@ -103,12 +149,6 @@ type ModelLoader = (
 ) => Promise<{ buffer: ArrayBuffer; source: string; cached: boolean }>;
 
 const acceptAttr = ACCEPTED_IMAGE_TYPES.join(',');
-const modelProgressRatio = ref(0);
-const viewingOriginal = computed(() => showOriginal.value && Boolean(resultBitmap.value && source.value));
-const stageImage = computed<ImageBitmap | null>(() => {
-  if (viewingOriginal.value && source.value) return source.value.bitmap;
-  return displayImage.value;
-});
 
 function showToast(message: string, kind: 'info' | 'success' | 'error' = 'info') {
   toast.value = { message, kind };
@@ -127,12 +167,95 @@ function progressLabelFor(loaded: number, total: number): string {
   });
 }
 
+function batchPoolSize(): number {
+  if (provider.value === 'webgpu') return 2;
+  const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
+  return Math.min(3, Math.max(2, Math.floor(cores / 4)));
+}
+
+function waitForWorkerRelease(): Promise<void> {
+  return new Promise((resolve) => workerWaiters.push(resolve));
+}
+
+function disposeExtraWorkers() {
+  for (const worker of extraInpainters) worker.dispose();
+  extraInpainters.length = 0;
+  busyWorkers.clear();
+  creatingWorker = null;
+  extraWorkerFailed = false;
+  modelBackup = null;
+  const waiters = workerWaiters;
+  workerWaiters = [];
+  for (const wake of waiters) wake();
+}
+
+async function createExtraWorker(): Promise<Inpainter> {
+  if (!modelBackup) throw new Error(t('errInferenceNotReady'));
+  const worker = new Inpainter();
+  const limit = batchPoolSize();
+  const threads = Math.max(1, Math.floor(detectThreads() / limit));
+  try {
+    await worker.init(modelBackup.slice(0), {
+      gpu: gpuAcceleration.value && provider.value === 'webgpu',
+      threads,
+    });
+    return worker;
+  } catch (error) {
+    worker.dispose();
+    throw error;
+  }
+}
+
+async function acquireWorker(): Promise<Inpainter> {
+  for (;;) {
+    const workers = [inpainter, ...extraInpainters];
+    const free = workers.find((worker) => worker.isReady && !busyWorkers.has(worker));
+    if (free) {
+      busyWorkers.add(free);
+      return free;
+    }
+    const limit = batchPoolSize();
+    if (!extraWorkerFailed && workers.length < limit && modelBackup && modelStatus.state === 'ready') {
+      if (!creatingWorker) {
+        creatingWorker = createExtraWorker().finally(() => {
+          creatingWorker = null;
+        });
+      }
+      try {
+        const created = await creatingWorker;
+        if (!extraInpainters.includes(created)) extraInpainters.push(created);
+        continue;
+      } catch {
+        extraWorkerFailed = true;
+        await waitForWorkerRelease();
+        continue;
+      }
+    }
+    await waitForWorkerRelease();
+  }
+}
+
+function releaseWorker(worker: Inpainter) {
+  busyWorkers.delete(worker);
+  const next = workerWaiters.shift();
+  next?.();
+}
+
+function syncProvider() {
+  if (!inpainter.isReady) return;
+  if (provider.value === 'webgpu' && inpainter.provider === 'wasm') {
+    provider.value = 'wasm';
+    showToast(t('toastGpuFallback'), 'info');
+  }
+}
+
 async function runModelLoad(loader: ModelLoader): Promise<void> {
   const token = ++modelToken;
   modelAbort?.abort();
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   modelAbort = controller;
 
+  disposeExtraWorkers();
   inpainter.dispose();
   inpainter = new Inpainter();
 
@@ -145,7 +268,6 @@ async function runModelLoad(loader: ModelLoader): Promise<void> {
   modelProgress.loaded = 0;
   modelProgress.total = selectedModel.value.expectedBytes;
   modelProgress.label = t('progressPrepare');
-  modelProgressRatio.value = 0;
 
   try {
     const result = await loader((loaded, total) => {
@@ -153,7 +275,6 @@ async function runModelLoad(loader: ModelLoader): Promise<void> {
       modelProgress.loaded = loaded;
       modelProgress.total = total || selectedModel.value.expectedBytes;
       modelProgress.label = progressLabelFor(loaded, modelProgress.total);
-      modelProgressRatio.value = Math.min(1, loaded / modelProgress.total);
     }, controller?.signal);
 
     if (token !== modelToken) return;
@@ -162,9 +283,9 @@ async function runModelLoad(loader: ModelLoader): Promise<void> {
     modelStatus.source = result.source;
     modelStatus.cached = result.cached;
     modelProgress.loaded = modelProgress.total;
-    modelProgressRatio.value = 1;
     modelProgress.label = t('progressInitWasm');
 
+    modelBackup = result.buffer.slice(0);
     await inpainter.init(result.buffer, { gpu: gpuAcceleration.value });
     if (token !== modelToken) return;
 
@@ -176,6 +297,7 @@ async function runModelLoad(loader: ModelLoader): Promise<void> {
       showToast(t('toastGpuFallback'), 'info');
     }
   } catch (error) {
+    modelBackup = null;
     if (token !== modelToken) return;
     modelStatus.state = 'error';
     modelStatus.error = errorMessage(error);
@@ -203,7 +325,7 @@ function ensureModel(force = false): Promise<void> {
 }
 
 async function handleReloadModel() {
-  if (processing.value) {
+  if (anyProcessing.value) {
     showToast(t('toastProcessingModelChange'), 'error');
     return;
   }
@@ -216,7 +338,7 @@ async function handleReloadModel() {
 }
 
 async function handleSelectModel(id: string) {
-  if (processing.value) {
+  if (anyProcessing.value) {
     showToast(t('toastProcessingModelSwitch'), 'error');
     return;
   }
@@ -235,7 +357,7 @@ async function handleSelectModel(id: string) {
 
 /** Re-create the inference session so a manual GPU toggle takes effect. */
 async function handleToggleGpu(enabled: boolean) {
-  if (processing.value) {
+  if (anyProcessing.value) {
     showToast(t('toastProcessingWait'), 'error');
     return;
   }
@@ -258,34 +380,73 @@ function openFilePicker() {
   fileInput.value?.click();
 }
 
-async function handleFile(file: File) {
-  if (!file.type.startsWith('image/')) {
-    showToast(t('toastInvalidImageType'), 'error');
+function cleanupItem(item: BatchItem) {
+  if (item.result && item.result !== item.source.bitmap) item.result.close();
+  item.source.bitmap.close();
+  URL.revokeObjectURL(item.previewUrl);
+}
+
+function createMaskCanvas(blob: Blob, width: number, height: number): Promise<HTMLCanvasElement> {
+  return createImageBitmap(blob).then((bitmap) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      bitmap.close();
+      throw new Error(t('errCanvasContext'));
+    }
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    bitmap.close();
+    return canvas;
+  });
+}
+
+async function handleFiles(files: File[]) {
+  const images = files.filter((file) => file.type.startsWith('image/'));
+  if (!images.length) {
+    if (files.length) showToast(t('toastInvalidImageType'), 'error');
     return;
   }
-  if (processing.value) {
+  if (anyProcessing.value) {
     showToast(t('toastProcessingWait'), 'error');
     return;
   }
   loadingImage.value = true;
   try {
-    const loaded = await loadImageFile(file);
-    const oldSource = source.value;
-    const oldResult = resultBitmap.value;
-    source.value = loaded;
-    resultBitmap.value = null;
-    displayImage.value = loaded.bitmap;
-    showOriginal.value = false;
-    hasMask.value = false;
-    lastInferenceMs.value = null;
-    tool.value = 'brush';
-    await nextTick();
-    if (oldResult && oldResult !== oldSource?.bitmap) oldResult.close();
-    if (oldSource) oldSource.bitmap.close();
+    const created: BatchItem[] = [];
+    for (const file of images) {
+      try {
+        const loaded = await loadImageFile(file);
+        created.push({
+          id: nextItemId++,
+          source: loaded,
+          result: null,
+          maskBlob: null,
+          hasMask: false,
+          status: 'idle',
+          stage: null,
+          inferenceMs: null,
+          error: null,
+          previewUrl: URL.createObjectURL(file),
+        });
+      } catch (error) {
+        errorLog.value = formatErrorLog(error, t('errOpenImage'));
+        showToast(t('toastOpenImageFailed', { error: errorMessage(error) }), 'error');
+      }
+    }
+    if (!created.length) return;
+    const wasEmpty = items.value.length === 0;
+    items.value.push(...created);
+    if (wasEmpty) {
+      activeIndex.value = 0;
+      compareAmount.value = 1;
+    } else {
+      await activateIndex(items.value.length - created.length);
+    }
     void ensureModel().catch(() => undefined);
-  } catch (error) {
-    errorLog.value = formatErrorLog(error, t('errOpenImage'));
-    showToast(t('toastOpenImageFailed', { error: errorMessage(error) }), 'error');
   } finally {
     loadingImage.value = false;
   }
@@ -293,9 +454,9 @@ async function handleFile(file: File) {
 
 function onFileInputChange(event: Event) {
   const input = event.target as HTMLInputElement;
-  const file = input.files?.[0];
+  const files = input.files ? Array.from(input.files) : [];
   input.value = '';
-  if (file) void handleFile(file);
+  if (files.length) void handleFiles(files);
 }
 
 function onDragEnter(event: DragEvent) {
@@ -320,8 +481,8 @@ function onDragLeave(event: DragEvent) {
 function onDrop(event: DragEvent) {
   event.preventDefault();
   dragActive.value = false;
-  const file = event.dataTransfer?.files?.[0];
-  if (file) void handleFile(file);
+  const files = event.dataTransfer?.files ? Array.from(event.dataTransfer.files) : [];
+  if (files.length) void handleFiles(files);
 }
 
 function preventWindowDrop(event: DragEvent) {
@@ -331,16 +492,17 @@ function preventWindowDrop(event: DragEvent) {
 
 function onPaste(event: ClipboardEvent) {
   if (props.active === false) return;
-  const items = event.clipboardData?.items;
-  if (!items) return;
-  for (const item of Array.from(items)) {
+  const clipboard = event.clipboardData;
+  if (!clipboard) return;
+  const files: File[] = [];
+  for (const item of Array.from(clipboard.items)) {
     if (item.kind !== 'file' || !item.type.startsWith('image/')) continue;
     const file = item.getAsFile();
-    if (!file) continue;
-    event.preventDefault();
-    void handleFile(file);
-    return;
+    if (file) files.push(file);
   }
+  if (!files.length) return;
+  event.preventDefault();
+  void handleFiles(files);
 }
 
 function onHistoryChange(state: { canUndo: boolean; canRedo: boolean }) {
@@ -352,23 +514,143 @@ function onViewChange(state: { zoom: number }) {
   viewInfo.zoom = state.zoom;
 }
 
-function clearMask() {
-  canvasStage.value?.clearMask();
+function onMaskChange(value: boolean) {
+  const item = activeItem.value;
+  if (item) item.hasMask = value;
 }
 
-function setViewOriginal(value: boolean) {
-  if (!resultBitmap.value) {
-    showOriginal.value = false;
-    return;
-  }
-  if (showOriginal.value === value) return;
-  showOriginal.value = value;
-  hasMask.value = false;
+function clearMask() {
   canvasStage.value?.clearMask();
+  const item = activeItem.value;
+  if (item) {
+    item.maskBlob = null;
+    item.hasMask = false;
+  }
+}
+
+async function activateIndex(index: number) {
+  if (switching.value) return;
+  if (index === activeIndex.value || index < 0 || index >= items.value.length) return;
+  switching.value = true;
+  try {
+    const token = ++switchToken;
+    const previous = activeItem.value;
+    if (previous && previous.status !== 'processing') {
+      const blob = (await canvasStage.value?.exportMask()) ?? null;
+      if (items.value.some((item) => item.id === previous.id)) {
+        previous.maskBlob = blob;
+        previous.hasMask = Boolean(blob);
+      }
+    }
+    if (token !== switchToken) return;
+    activeIndex.value = index;
+    compareAmount.value = 1;
+    await nextTick();
+    if (token !== switchToken) return;
+    const next = activeItem.value;
+    if (!next) return;
+    if (next.maskBlob) {
+      await canvasStage.value?.importMask(next.maskBlob);
+    } else {
+      canvasStage.value?.clearMask();
+    }
+  } finally {
+    switching.value = false;
+  }
+}
+
+async function removeItem(index: number) {
+  if (anyProcessing.value || switching.value) return;
+  const item = items.value[index];
+  if (!item) return;
+  if (index === activeIndex.value) {
+    switching.value = true;
+    try {
+      const token = ++switchToken;
+      items.value.splice(index, 1);
+      cleanupItem(item);
+      compareAmount.value = 1;
+      if (!items.value.length) {
+        activeIndex.value = 0;
+        return;
+      }
+      activeIndex.value = Math.min(index, items.value.length - 1);
+      await nextTick();
+      if (token !== switchToken) return;
+      const next = activeItem.value;
+      if (next?.maskBlob) {
+        await canvasStage.value?.importMask(next.maskBlob);
+      } else {
+        canvasStage.value?.clearMask();
+      }
+    } finally {
+      switching.value = false;
+    }
+  } else {
+    items.value.splice(index, 1);
+    cleanupItem(item);
+    if (index < activeIndex.value) activeIndex.value -= 1;
+  }
+}
+
+async function inpaintWithPool(options: {
+  bitmap: ImageBitmap;
+  maskCanvas: HTMLCanvasElement;
+  size: number;
+  featherPx?: number;
+  onStage?: (stage: 'prepare' | 'inference') => void;
+}) {
+  const worker = await acquireWorker();
+  try {
+    return await inpaintImage({ ...options, inpainter: worker });
+  } finally {
+    releaseWorker(worker);
+  }
+}
+
+async function executeInpaint(item: BatchItem, maskBlob: Blob): Promise<ItemRunResult> {
+  item.status = 'processing';
+  item.stage = 'prepare';
+  item.error = null;
+  try {
+    const base = item.result ?? item.source.bitmap;
+    const maskCanvas = await createMaskCanvas(maskBlob, base.width, base.height);
+    const outcome = await inpaintWithPool({
+      bitmap: base,
+      maskCanvas,
+      size: selectedModel.value.inputSize,
+      featherPx: featherPx.value > 0 ? featherPx.value : undefined,
+      onStage: (next) => {
+        item.stage = next;
+      },
+    });
+    const nextBitmap = await createImageBitmap(outcome.canvas);
+    const previousResult = item.result;
+    item.result = nextBitmap;
+    item.inferenceMs = outcome.inferenceMs;
+    item.status = 'done';
+    item.stage = null;
+    item.hasMask = false;
+    item.maskBlob = null;
+    if (previousResult) previousResult.close();
+    syncProvider();
+    if (activeItem.value?.id === item.id) {
+      compareAmount.value = 1;
+      canvasStage.value?.clearMask();
+    }
+    return { ok: true, ms: outcome.inferenceMs };
+  } catch (error) {
+    item.status = 'error';
+    item.stage = null;
+    item.error = errorMessage(error);
+    syncProvider();
+    return { ok: false, error };
+  }
 }
 
 async function handleProcess() {
-  if (!source.value || !displayImage.value || processing.value) return;
+  const item = activeItem.value;
+  if (!item || processing.value) return;
   if (viewingOriginal.value) {
     showToast(t('toastViewingOriginal'), 'error');
     return;
@@ -377,52 +659,124 @@ async function handleProcess() {
     showToast(t('toastModelNotReady'), 'error');
     return;
   }
-  const mask = canvasStage.value?.getMaskCanvas();
-  if (!mask || !hasMask.value) {
+  if (!hasMask.value) {
     showToast(t('toastMaskRequired'), 'error');
     return;
   }
 
-  processing.value = true;
-  stage.value = 'prepare';
-  const providerBefore = provider.value;
-
-  try {
-    const base = displayImage.value;
-    const outcome = await inpaintImage({
-      bitmap: base,
-      maskCanvas: mask,
-      inpainter,
-      size: selectedModel.value.inputSize,
-      featherPx: featherPx.value > 0 ? featherPx.value : undefined,
-      onStage: (next) => {
-        stage.value = next;
-      },
-    });
-    lastInferenceMs.value = outcome.inferenceMs;
-    const nextBitmap = await createImageBitmap(outcome.canvas);
-    const previousResult = resultBitmap.value;
-    resultBitmap.value = nextBitmap;
-    displayImage.value = nextBitmap;
-    showOriginal.value = false;
-    if (previousResult && previousResult !== source.value?.bitmap) {
-      previousResult.close();
-    }
-    await nextTick();
-    hasMask.value = false;
-    showToast(t('toastProcessSuccess', { seconds: (outcome.inferenceMs / 1000).toFixed(1) }), 'success');
-  } catch (error) {
-    errorLog.value = formatErrorLog(error, t('errInpaintFailed'));
-    showToast(t('toastInpaintFailed', { error: errorMessage(error) }), 'error');
-  } finally {
-    processing.value = false;
-    stage.value = null;
-    if (providerBefore === 'webgpu' && inpainter.provider === 'wasm') {
-      // The worker fell back to CPU mid-run after a GPU failure.
-      provider.value = 'wasm';
-      showToast(t('toastGpuFallback'), 'info');
-    }
+  item.status = 'processing';
+  item.stage = 'prepare';
+  const blob = (await canvasStage.value?.exportMask()) ?? null;
+  if (!blob) {
+    item.status = item.result ? 'done' : 'idle';
+    item.stage = null;
+    showToast(t('toastMaskRequired'), 'error');
+    return;
   }
+  item.maskBlob = blob;
+  item.hasMask = true;
+
+  const result = await executeInpaint(item, blob);
+  if (result.ok) {
+    showToast(t('toastProcessSuccess', { seconds: (result.ms / 1000).toFixed(1) }), 'success');
+  } else {
+    errorLog.value = formatErrorLog(result.error, t('errInpaintFailed'));
+    showToast(t('toastInpaintFailed', { error: errorMessage(result.error) }), 'error');
+  }
+}
+
+async function handleProcessAll() {
+  if (anyProcessing.value) {
+    showToast(t('toastProcessingWait'), 'error');
+    return;
+  }
+  if (modelStatus.state !== 'ready' || !inpainter.isReady) {
+    showToast(t('toastModelNotReady'), 'error');
+    return;
+  }
+
+  batchRunning.value = true;
+  try {
+    const active = activeItem.value;
+    let activeMaskBlob: Blob | null = null;
+    if (active) {
+      const exported = (await canvasStage.value?.exportMask()) ?? null;
+      active.maskBlob = exported;
+      active.hasMask = Boolean(exported);
+      activeMaskBlob = exported;
+    }
+
+    const jobs: Array<{ item: BatchItem; blob: Blob }> = [];
+    for (const item of items.value) {
+      const blob = item.maskBlob ?? activeMaskBlob;
+      if (!blob) continue;
+      item.maskBlob = blob;
+      item.hasMask = true;
+      jobs.push({ item, blob });
+    }
+    if (!jobs.length) {
+      showToast(t('toastMaskRequired'), 'error');
+      return;
+    }
+
+    batchTotal.value = jobs.length;
+    batchFinished.value = 0;
+    const results = await Promise.all(
+      jobs.map(async ({ item, blob }) => {
+        const result = await executeInpaint(item, blob);
+        batchFinished.value += 1;
+        return result;
+      }),
+    );
+
+    const failures = results.filter((result): result is { ok: false; error: unknown } => !result.ok);
+    if (!failures.length) {
+      showToast(t('toastBatchProcessSuccess', { count: results.length }), 'success');
+    } else if (failures.length === results.length) {
+      const first = failures[0].error;
+      errorLog.value = formatErrorLog(first, t('errInpaintFailed'));
+      showToast(
+        t('toastBatchProcessFailed', { count: failures.length, error: errorMessage(first) }),
+        'error',
+      );
+    } else {
+      const first = failures[0].error;
+      errorLog.value = formatErrorLog(first, t('errInpaintFailed'));
+      showToast(
+        t('toastBatchProcessPartial', {
+          done: results.length - failures.length,
+          failed: failures.length,
+        }),
+        'error',
+      );
+    }
+  } finally {
+    batchRunning.value = false;
+  }
+}
+
+async function applyMaskToAll() {
+  if (anyProcessing.value) {
+    showToast(t('toastProcessingWait'), 'error');
+    return;
+  }
+  if (items.value.length < 2) return;
+  const active = activeItem.value;
+  const blob = (await canvasStage.value?.exportMask()) ?? null;
+  if (!blob) {
+    showToast(t('toastMaskRequired'), 'error');
+    return;
+  }
+  if (active) {
+    active.maskBlob = blob;
+    active.hasMask = true;
+  }
+  for (const item of items.value) {
+    if (item === active) continue;
+    item.maskBlob = blob;
+    item.hasMask = true;
+  }
+  showToast(t('toastMaskAppliedAll', { count: items.value.length }), 'success');
 }
 
 async function exportResult(): Promise<boolean> {
@@ -448,6 +802,10 @@ async function exportResult(): Promise<boolean> {
     return false;
   }
 }
+
+const modelProgressRatio = computed(() =>
+  Math.min(1, modelProgress.loaded / Math.max(1, modelProgress.total)),
+);
 
 const modelBadge = computed(() => {
   if (modelStatus.state === 'ready') {
@@ -490,12 +848,10 @@ onBeforeUnmount(() => {
   window.clearTimeout(toastTimer);
   modelAbort?.abort();
   modelToken += 1;
+  disposeExtraWorkers();
   inpainter.dispose();
-  resultBitmap.value?.close();
-  resultBitmap.value = null;
-  source.value?.bitmap.close();
-  source.value = null;
-  displayImage.value = null;
+  for (const item of items.value) cleanupItem(item);
+  items.value = [];
 });
 </script>
 
@@ -508,7 +864,14 @@ onBeforeUnmount(() => {
     @dragleave="onDragLeave"
     @drop="onDrop"
   >
-    <input ref="fileInput" type="file" :accept="acceptAttr" class="hidden" @change="onFileInputChange" />
+    <input
+      ref="fileInput"
+      type="file"
+      multiple
+      :accept="acceptAttr"
+      class="hidden"
+      @change="onFileInputChange"
+    />
 
     <header
       class="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 bg-background/80 px-3 backdrop-blur-xl sm:px-4"
@@ -595,10 +958,13 @@ onBeforeUnmount(() => {
           ref="canvasStage"
           v-model:tool="tool"
           v-model:brush-size="brushSize"
-          :image="stageImage"
+          :image="displayImage"
+          :compare-image="source && resultBitmap ? source.bitmap : null"
+          :compare-split="1 - compareAmount"
           :mask-visible="true"
           :busy="processing || viewingOriginal"
-          @mask-change="hasMask = $event"
+          @update:compare-split="compareAmount = 1 - $event"
+          @mask-change="onMaskChange"
           @history-change="onHistoryChange"
           @view-change="onViewChange"
         />
@@ -609,38 +975,99 @@ onBeforeUnmount(() => {
 
         <div
           v-if="source && resultBitmap"
-          class="absolute bottom-3 left-3 z-10 flex items-center gap-0.5 rounded-lg border border-border/80 bg-card/90 p-1 shadow-xl backdrop-blur-xl"
+          class="absolute bottom-3 left-3 z-10 flex items-center gap-1.5 rounded-lg border border-border/80 bg-card/90 px-2 py-1 shadow-xl backdrop-blur-xl"
           role="group"
-          :aria-label="t('viewMode')"
+          :aria-label="t('compareAxis')"
         >
           <button
             type="button"
-            class="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+            class="rounded px-1 py-0.5 text-[11px] transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
             :class="
-              viewingOriginal
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+              viewingOriginal ? 'font-medium text-primary' : 'text-muted-foreground hover:text-foreground'
             "
             :aria-pressed="viewingOriginal"
-            @click="setViewOriginal(true)"
+            @click="compareAmount = 0"
           >
-            <Eye class="size-3.5" />
             {{ t('viewOriginal') }}
           </button>
+          <div class="flex w-20 items-center">
+            <Slider
+              :model-value="Math.round(compareAmount * 100)"
+              :min="0"
+              :max="100"
+              :step="1"
+              :aria-label="t('compareAxisAria')"
+              @update:model-value="compareAmount = $event / 100"
+            />
+          </div>
           <button
             type="button"
-            class="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+            class="rounded px-1 py-0.5 text-[11px] transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
             :class="
-              !viewingOriginal
-                ? 'bg-primary text-primary-foreground shadow-sm'
-                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
+              compareAmount >= 0.999
+                ? 'font-medium text-primary'
+                : 'text-muted-foreground hover:text-foreground'
             "
             :aria-pressed="!viewingOriginal"
-            @click="setViewOriginal(false)"
+            @click="compareAmount = 1"
           >
-            <Sparkles class="size-3.5" />
             {{ t('viewResult') }}
           </button>
+        </div>
+
+        <div v-if="items.length > 1" class="absolute bottom-14 left-1/2 z-10 -translate-x-1/2 sm:bottom-3">
+          <div
+            class="flex max-w-[min(calc(100vw-2rem),24rem)] items-center gap-1.5 overflow-x-auto rounded-xl border border-border/80 bg-card/90 p-1.5 shadow-xl backdrop-blur-xl [scrollbar-width:none] sm:max-w-[min(36vw,22rem)] [&::-webkit-scrollbar]:hidden"
+            role="tablist"
+            :aria-label="t('imageList')"
+          >
+            <div v-for="(item, index) in items" :key="item.id" class="group relative shrink-0">
+              <button
+                type="button"
+                role="tab"
+                :aria-selected="index === activeIndex"
+                :aria-label="item.source.name"
+                :title="item.source.name"
+                class="relative block size-11 overflow-hidden rounded-lg border-2 bg-muted transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                :class="
+                  index === activeIndex
+                    ? 'border-primary shadow-sm'
+                    : 'border-transparent opacity-75 hover:opacity-100'
+                "
+                @click="activateIndex(index)"
+              >
+                <img
+                  :src="item.previewUrl"
+                  :alt="item.source.name"
+                  class="size-full object-cover"
+                  draggable="false"
+                />
+                <span
+                  v-if="item.status === 'processing'"
+                  class="absolute inset-0 flex items-center justify-center bg-black/45 text-white"
+                >
+                  <LoaderCircle class="size-4 animate-spin" />
+                </span>
+                <span
+                  v-else-if="item.result"
+                  class="absolute right-1 bottom-1 size-2 rounded-full bg-success ring-2 ring-card"
+                />
+                <span
+                  v-if="item.status === 'error'"
+                  class="absolute top-1 left-1 size-2 rounded-full bg-destructive ring-2 ring-card"
+                />
+              </button>
+              <button
+                v-if="!anyProcessing"
+                type="button"
+                class="absolute -top-1.5 -right-1.5 hidden size-4 items-center justify-center rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:bg-destructive hover:text-white group-focus-within:flex group-hover:flex"
+                :aria-label="t('removeImage', { name: item.source.name })"
+                @click.stop="removeItem(index)"
+              >
+                <X class="size-2.5" />
+              </button>
+            </div>
+          </div>
         </div>
 
         <div
@@ -710,7 +1137,14 @@ onBeforeUnmount(() => {
           :last-inference-ms="lastInferenceMs"
           :gpu-enabled="gpuAcceleration"
           :gpu-status="gpuStatusText"
+          :busy="anyProcessing"
+          :batch-count="items.length"
+          :batch-running="batchRunning"
+          :batch-finished="batchFinished"
+          :batch-total="batchTotal"
           @process="handleProcess"
+          @process-all="handleProcessAll"
+          @apply-mask-to-all="applyMaskToAll"
           @export-result="exportResult"
           @retry-model="handleReloadModel"
           @clear-mask="clearMask"
@@ -739,7 +1173,14 @@ onBeforeUnmount(() => {
           :last-inference-ms="lastInferenceMs"
           :gpu-enabled="gpuAcceleration"
           :gpu-status="gpuStatusText"
+          :busy="anyProcessing"
+          :batch-count="items.length"
+          :batch-running="batchRunning"
+          :batch-finished="batchFinished"
+          :batch-total="batchTotal"
           @process="handleProcess"
+          @process-all="handleProcessAll"
+          @apply-mask-to-all="applyMaskToAll"
           @export-result="exportResult"
           @retry-model="handleReloadModel"
           @clear-mask="clearMask"
@@ -756,6 +1197,9 @@ onBeforeUnmount(() => {
       <div class="flex min-w-0 items-center gap-3">
         <template v-if="source">
           <span class="truncate">{{ source.name }}</span>
+          <span v-if="items.length > 1" class="shrink-0 tabular">
+            {{ activeIndex + 1 }} / {{ items.length }}
+          </span>
           <span class="hidden tabular sm:inline">{{ source.width }} × {{ source.height }}</span>
           <span class="hidden tabular sm:inline">{{ formatBytes(source.fileSize) }}</span>
         </template>

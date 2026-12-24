@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
 import { computed, onMounted, ref, watch } from 'vue';
-import { CircleExclamationPoint, Download, ImagePlus, LoaderCircle, Sparkles, Trash } from '@lucide/vue';
+import {
+  Brush,
+  CircleExclamationPoint,
+  Download,
+  ImagePlus,
+  LoaderCircle,
+  Sparkles,
+  Trash,
+} from '@lucide/vue';
 import Button from '@/components/ui/Button.vue';
 import Select from '@/components/ui/Select.vue';
 import Slider from '@/components/ui/Slider.vue';
@@ -26,10 +34,17 @@ const props = defineProps<{
   lastInferenceMs: number | null;
   gpuEnabled: boolean;
   gpuStatus: string | null;
+  busy: boolean;
+  batchCount: number;
+  batchRunning: boolean;
+  batchFinished: number;
+  batchTotal: number;
 }>();
 
 const emit = defineEmits<{
   process: [];
+  processAll: [];
+  applyMaskToAll: [];
   exportResult: [];
   selectModel: [id: string];
   retryModel: [];
@@ -80,8 +95,17 @@ const modelOptions = computed(() =>
 );
 
 const processDisabled = computed(
-  () => !props.hasSource || props.processing || props.viewingOriginal || props.modelState !== 'ready',
+  () =>
+    !props.hasSource ||
+    props.processing ||
+    props.batchRunning ||
+    props.viewingOriginal ||
+    props.modelState !== 'ready',
 );
+
+const processAllDisabled = computed(() => props.busy || props.batchCount < 2 || props.modelState !== 'ready');
+
+const applyMaskDisabled = computed(() => !props.hasMask || props.busy || props.batchCount < 2);
 
 const processLabel = computed(() => {
   if (props.processing) {
@@ -117,24 +141,51 @@ function onFormatChange(value: string) {
         <Sparkles v-else class="size-4" />
         <span class="truncate">{{ processLabel }}</span>
       </Button>
-      <Button
-        variant="outline"
-        class="w-full text-[14px]"
-        :disabled="props.processing"
-        @click="emit('upload')"
-      >
-        <ImagePlus class="size-3.5" />
-        {{ t('reupload') }}
-      </Button>
-      <Button
-        variant="outline"
-        class="w-full text-[14px]"
-        :disabled="!props.hasMask || props.processing"
-        @click="emit('clearMask')"
-      >
-        <Trash class="size-3.5" />
-        {{ t('clearMask') }}
-      </Button>
+      <template v-if="props.batchCount > 1">
+        <Button
+          variant="outline"
+          class="w-full text-[14px]"
+          :disabled="processAllDisabled"
+          @click="emit('processAll')"
+        >
+          <LoaderCircle v-if="props.batchRunning" class="size-4 animate-spin" />
+          <Sparkles v-else class="size-3.5" />
+          <span class="truncate">
+            {{
+              props.batchRunning
+                ? t('processAllRunning', {
+                    finished: props.batchFinished,
+                    total: props.batchTotal,
+                  })
+                : t('processAll', { count: props.batchCount })
+            }}
+          </span>
+        </Button>
+        <Button
+          variant="outline"
+          class="w-full text-[14px]"
+          :disabled="applyMaskDisabled"
+          @click="emit('applyMaskToAll')"
+        >
+          <Brush class="size-3.5" />
+          {{ t('applyMaskToAll') }}
+        </Button>
+      </template>
+      <div class="grid grid-cols-2 gap-2">
+        <Button variant="outline" class="w-full text-[14px]" :disabled="props.busy" @click="emit('upload')">
+          <ImagePlus class="size-3.5" />
+          <span class="truncate">{{ t('addImages') }}</span>
+        </Button>
+        <Button
+          variant="outline"
+          class="w-full text-[14px]"
+          :disabled="!props.hasMask || props.busy"
+          @click="emit('clearMask')"
+        >
+          <Trash class="size-3.5" />
+          <span class="truncate">{{ t('clearMask') }}</span>
+        </Button>
+      </div>
     </div>
 
     <div class="flex-1 space-y-6 overflow-y-auto p-4">
@@ -144,7 +195,7 @@ function onFormatChange(value: string) {
           <Select
             :model-value="selectedModel"
             :options="modelOptions"
-            :disabled="props.processing"
+            :disabled="props.busy"
             @update:model-value="emit('selectModel', $event)"
           />
         </div>
@@ -204,7 +255,7 @@ function onFormatChange(value: string) {
           </div>
           <Switch
             :model-value="props.gpuEnabled"
-            :disabled="props.processing"
+            :disabled="props.busy"
             :aria-label="t('sideGpu')"
             @update:model-value="emit('toggleGpu', $event)"
           />
@@ -244,7 +295,7 @@ function onFormatChange(value: string) {
 
         <Button
           class="w-full text-[14px]"
-          :disabled="!props.hasResult || props.processing"
+          :disabled="!props.hasResult || props.processing || props.busy"
           @click="emit('exportResult')"
         >
           <Download class="size-4" />

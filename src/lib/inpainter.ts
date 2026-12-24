@@ -78,7 +78,7 @@ export class Inpainter {
     return this.info.provider;
   }
 
-  init(model: ArrayBuffer, options: { gpu?: boolean } = {}): Promise<void> {
+  init(model: ArrayBuffer, options: { gpu?: boolean; threads?: number } = {}): Promise<void> {
     this.dispose();
     this.ready = false;
 
@@ -88,7 +88,7 @@ export class Inpainter {
     });
     this.worker = worker;
 
-    const threads = detectThreads();
+    const threads = options.threads ?? detectThreads();
 
     const readyPromise = new Promise<void>((resolve, reject) => {
       this.initWaiter = { resolve, reject };
