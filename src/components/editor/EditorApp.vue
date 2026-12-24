@@ -24,10 +24,10 @@ import CanvasStage from '@/components/editor/CanvasStage.vue';
 import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
 import GithubIcon from '@/components/ui/GithubIcon.vue';
 import LanguageMenu from '@/components/ui/LanguageMenu.vue';
-import Slider from '@/components/ui/Slider.vue';
 import { cn } from '@/lib/cn';
 import { ACCEPTED_IMAGE_TYPES, DEFAULT_MODEL_ID, MODELS, getModelById } from '@/lib/config';
 import { gpuAcceleration, initGpuAcceleration, setGpuAcceleration } from '@/lib/acceleration';
+import { batchConcurrency, clampBatchConcurrency, initBatchConcurrency } from '@/lib/concurrency';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
 import { initLocale, t } from '@/lib/i18n';
 import {
@@ -53,6 +53,8 @@ interface BatchItem {
   id: number;
   source: ImageSource;
   result: ImageBitmap | null;
+  undoResults: Array<ImageBitmap | null>;
+  redoResults: Array<ImageBitmap | null>;
   /** Mask snapshot scaled to the item's image dimensions. */
   maskBlob: Blob | null;
   hasMask: boolean;
@@ -63,6 +65,7 @@ interface BatchItem {
   previewUrl: string;
 }
 
+const MAX_RESULT_HISTORY = 20;
 type ItemRunResult = { ok: true; ms: number } | { ok: false; error: unknown };
 
 const props = defineProps<Props>();
@@ -89,12 +92,6 @@ const processing = computed(() => activeItem.value?.status === 'processing');
 const stage = computed(() => activeItem.value?.stage ?? null);
 const lastInferenceMs = computed(() => activeItem.value?.inferenceMs ?? null);
 
-// 1 = full result, 0 = full original; values in between split the canvas along the compare axis.
-const compareAmount = ref(1);
-const viewingOriginal = computed(
-  () => Boolean(resultBitmap.value && source.value) && compareAmount.value <= 0.001,
-);
-
 const tool = ref<ToolMode>('brush');
 // Mobile viewports switch at the lg breakpoint; touch screens need a larger brush.
 const brushSize = ref(window.matchMedia('(max-width: 1023.98px)').matches ? 100 : 40);
@@ -103,6 +100,8 @@ const outputFormat = ref<string>('image/png');
 const quality = ref(92);
 
 const historyState = reactive({ canUndo: false, canRedo: false });
+const canUndo = computed(() => historyState.canUndo || (activeItem.value?.undoResults.length ?? 0) > 0);
+const canRedo = computed(() => historyState.canRedo || (activeItem.value?.redoResults.length ?? 0) > 0);
 const viewInfo = reactive({
   zoom: 1,
 });
@@ -177,9 +176,7 @@ function progressLabelFor(loaded: number, total: number): string {
 }
 
 function batchPoolSize(): number {
-  if (provider.value === 'webgpu') return 2;
-  const cores = typeof navigator !== 'undefined' ? navigator.hardwareConcurrency || 4 : 4;
-  return Math.min(3, Math.max(2, Math.floor(cores / 4)));
+  return clampBatchConcurrency(batchConcurrency.value);
 }
 
 function waitForWorkerRelease(): Promise<void> {
@@ -390,7 +387,9 @@ function openFilePicker() {
 }
 
 function cleanupItem(item: BatchItem) {
-  if (item.result && item.result !== item.source.bitmap) item.result.close();
+  if (item.result) item.result.close();
+  for (const bitmap of item.undoResults) bitmap?.close();
+  for (const bitmap of item.redoResults) bitmap?.close();
   item.source.bitmap.close();
   URL.revokeObjectURL(item.previewUrl);
 }
@@ -440,6 +439,8 @@ async function handleFiles(files: File[]) {
           id: nextItemId++,
           source: loaded,
           result: null,
+          undoResults: [],
+          redoResults: [],
           maskBlob: null,
           hasMask: false,
           status: 'idle',
@@ -458,7 +459,6 @@ async function handleFiles(files: File[]) {
     items.value.push(...created);
     if (wasEmpty) {
       activeIndex.value = 0;
-      compareAmount.value = 1;
     } else {
       await activateIndex(items.value.length - created.length);
     }
@@ -526,6 +526,65 @@ function onHistoryChange(state: { canUndo: boolean; canRedo: boolean }) {
   historyState.canRedo = state.canRedo;
 }
 
+function clearResultRedo(item: BatchItem) {
+  for (const bitmap of item.redoResults) bitmap?.close();
+  item.redoResults = [];
+}
+
+function onMaskBranch() {
+  const item = activeItem.value;
+  if (item) clearResultRedo(item);
+}
+
+function handleUndo() {
+  if (anyProcessing.value) return;
+  const item = activeItem.value;
+  if (!item) return;
+  if (historyState.canUndo) {
+    canvasStage.value?.undo();
+    return;
+  }
+  const previous = item.undoResults.pop();
+  if (previous === undefined) return;
+  item.redoResults.push(item.result);
+  item.result = previous;
+  item.status = previous ? 'done' : 'idle';
+  item.error = null;
+}
+
+function handleRedo() {
+  if (anyProcessing.value) return;
+  const item = activeItem.value;
+  if (!item) return;
+  if (historyState.canRedo) {
+    canvasStage.value?.redo();
+    return;
+  }
+  const next = item.redoResults.pop();
+  if (next === undefined) return;
+  item.undoResults.push(item.result);
+  item.result = next;
+  item.status = next ? 'done' : 'idle';
+  item.error = null;
+}
+
+function onKeyDown(event: KeyboardEvent) {
+  if (props.active === false) return;
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+  if (event.target instanceof HTMLElement && event.target.isContentEditable) return;
+  const mod = event.ctrlKey || event.metaKey;
+  if (!mod) return;
+  const key = event.key.toLowerCase();
+  if (key === 'z') {
+    event.preventDefault();
+    if (event.shiftKey) handleRedo();
+    else handleUndo();
+  } else if (key === 'y') {
+    event.preventDefault();
+    handleRedo();
+  }
+}
+
 function onViewChange(state: { zoom: number }) {
   viewInfo.zoom = state.zoom;
 }
@@ -539,6 +598,7 @@ function clearMask() {
   canvasStage.value?.clearMask();
   const item = activeItem.value;
   if (item) {
+    clearResultRedo(item);
     item.maskBlob = null;
     item.hasMask = false;
   }
@@ -566,7 +626,6 @@ async function activateIndex(index: number) {
     }
     if (token !== switchToken) return;
     activeIndex.value = index;
-    compareAmount.value = 1;
     await nextTick();
     if (token !== switchToken) return;
     const next = activeItem.value;
@@ -591,7 +650,6 @@ async function removeItem(index: number) {
       const token = ++switchToken;
       items.value.splice(index, 1);
       cleanupItem(item);
-      compareAmount.value = 1;
       if (!items.value.length) {
         activeIndex.value = 0;
         return;
@@ -648,16 +706,19 @@ async function executeInpaint(item: BatchItem, maskBlob: Blob): Promise<ItemRunR
     });
     const nextBitmap = await createImageBitmap(outcome.canvas);
     const previousResult = item.result;
+    clearResultRedo(item);
+    item.undoResults.push(previousResult);
+    if (item.undoResults.length > MAX_RESULT_HISTORY) {
+      item.undoResults.shift()?.close();
+    }
     item.result = nextBitmap;
     item.inferenceMs = outcome.inferenceMs;
     item.status = 'done';
     item.stage = null;
     item.hasMask = false;
     item.maskBlob = null;
-    if (previousResult) previousResult.close();
     syncProvider();
     if (activeItem.value?.id === item.id) {
-      compareAmount.value = 1;
       canvasStage.value?.clearMask();
     }
     return { ok: true, ms: outcome.inferenceMs };
@@ -673,10 +734,6 @@ async function executeInpaint(item: BatchItem, maskBlob: Blob): Promise<ItemRunR
 async function handleProcess() {
   const item = activeItem.value;
   if (!item || processing.value) return;
-  if (viewingOriginal.value) {
-    showToast(t('toastViewingOriginal'), 'error');
-    return;
-  }
   if (modelStatus.state !== 'ready' || !inpainter.isReady) {
     showToast(t('toastModelNotReady'), 'error');
     return;
@@ -857,16 +914,19 @@ onMounted(() => {
   initTheme();
   initLocale();
   initGpuAcceleration();
+  initBatchConcurrency();
   selectedModelId.value = initialModelId();
   window.addEventListener('paste', onPaste);
   window.addEventListener('dragover', preventWindowDrop);
   window.addEventListener('drop', preventWindowDrop);
+  window.addEventListener('keydown', onKeyDown);
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('paste', onPaste);
   window.removeEventListener('dragover', preventWindowDrop);
   window.removeEventListener('drop', preventWindowDrop);
+  window.removeEventListener('keydown', onKeyDown);
   window.clearTimeout(toastTimer);
   modelAbort?.abort();
   modelToken += 1;
@@ -960,13 +1020,13 @@ onBeforeUnmount(() => {
         <ToolRail
           :tool="tool"
           :has-mask="hasMask"
-          :can-undo="historyState.canUndo"
-          :can-redo="historyState.canRedo"
-          :disabled="processing || viewingOriginal"
+          :can-undo="canUndo"
+          :can-redo="canRedo"
+          :disabled="processing"
           @update:tool="tool = $event"
           @clear="clearMask"
-          @undo="canvasStage?.undo()"
-          @redo="canvasStage?.redo()"
+          @undo="handleUndo"
+          @redo="handleRedo"
           @fit="canvasStage?.fitView()"
         />
       </div>
@@ -981,60 +1041,16 @@ onBeforeUnmount(() => {
           v-model:tool="tool"
           v-model:brush-size="brushSize"
           :image="displayImage"
-          :compare-image="source && resultBitmap ? source.bitmap : null"
-          :compare-split="1 - compareAmount"
           :mask-visible="true"
-          :busy="processing || viewingOriginal"
-          @update:compare-split="compareAmount = 1 - $event"
+          :busy="processing"
           @mask-change="onMaskChange"
           @history-change="onHistoryChange"
+          @mask-branch="onMaskBranch"
           @view-change="onViewChange"
         />
         <EmptyState v-else-if="!loadingImage" @pick="openFilePicker" />
         <div v-else class="flex h-full items-center justify-center">
           <LoaderCircle class="size-6 animate-spin text-primary" />
-        </div>
-
-        <div
-          v-if="source && resultBitmap"
-          class="absolute bottom-3 left-3 z-10 flex items-center gap-1.5 rounded-lg border border-border/80 bg-card/90 px-2 py-1 shadow-xl backdrop-blur-xl"
-          role="group"
-          :aria-label="t('compareAxis')"
-        >
-          <button
-            type="button"
-            class="rounded px-1 py-0.5 text-[11px] transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-            :class="
-              viewingOriginal ? 'font-medium text-primary' : 'text-muted-foreground hover:text-foreground'
-            "
-            :aria-pressed="viewingOriginal"
-            @click="compareAmount = 0"
-          >
-            {{ t('viewOriginal') }}
-          </button>
-          <div class="flex w-20 items-center">
-            <Slider
-              :model-value="Math.round(compareAmount * 100)"
-              :min="0"
-              :max="100"
-              :step="1"
-              :aria-label="t('compareAxisAria')"
-              @update:model-value="compareAmount = $event / 100"
-            />
-          </div>
-          <button
-            type="button"
-            class="rounded px-1 py-0.5 text-[11px] transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-            :class="
-              compareAmount >= 0.999
-                ? 'font-medium text-primary'
-                : 'text-muted-foreground hover:text-foreground'
-            "
-            :aria-pressed="!viewingOriginal"
-            @click="compareAmount = 1"
-          >
-            {{ t('viewResult') }}
-          </button>
         </div>
 
         <div
@@ -1111,7 +1127,7 @@ onBeforeUnmount(() => {
 
       <div
         v-if="items.length > 1"
-        class="flex shrink-0 justify-center px-3 py-2 lg:absolute lg:bottom-3 lg:left-[calc((100%-21.5rem)/2)] lg:z-10 lg:-translate-x-1/2 lg:p-0"
+        class="flex shrink-0 justify-center px-3 py-2 lg:absolute lg:bottom-3 lg:left-[calc((100%-21.5rem)/2)] lg:z-30 lg:-translate-x-1/2 lg:p-0"
       >
         <div
           class="flex max-w-full items-center gap-1.5 overflow-x-auto p-1.5 [scrollbar-width:none] lg:max-w-[min(36vw,22rem)] lg:rounded-xl lg:border lg:border-border/80 lg:bg-card/90 lg:shadow-xl lg:backdrop-blur-xl [&::-webkit-scrollbar]:hidden"
@@ -1178,7 +1194,6 @@ onBeforeUnmount(() => {
           :has-source="Boolean(source)"
           :has-mask="hasMask"
           :has-result="Boolean(resultBitmap)"
-          :viewing-original="viewingOriginal"
           :processing="processing"
           :stage="stage"
           :model-state="modelStatus.state"
@@ -1214,7 +1229,6 @@ onBeforeUnmount(() => {
           :has-source="Boolean(source)"
           :has-mask="hasMask"
           :has-result="Boolean(resultBitmap)"
-          :viewing-original="viewingOriginal"
           :processing="processing"
           :stage="stage"
           :model-state="modelStatus.state"

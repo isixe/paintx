@@ -30,8 +30,16 @@ import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
 import GithubIcon from '@/components/ui/GithubIcon.vue';
 import LanguageMenu from '@/components/ui/LanguageMenu.vue';
 import { buttonVariants } from '@/components/ui/button-variants';
+import Slider from '@/components/ui/Slider.vue';
 import Switch from '@/components/ui/Switch.vue';
 import { gpuAcceleration, initGpuAcceleration, setGpuAcceleration } from '@/lib/acceleration';
+import {
+  batchConcurrency,
+  cpuCoreCount,
+  initBatchConcurrency,
+  maxBatchConcurrency,
+  setBatchConcurrency,
+} from '@/lib/concurrency';
 import { MODELS, getModelById, type ModelDescriptor } from '@/lib/config';
 import { cn } from '@/lib/cn';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
@@ -208,6 +216,15 @@ function handleToggleGpu(enabled: boolean) {
   showToast(enabled ? t('toastGpuOn') : t('toastCpuOn'), 'success');
 }
 
+const cpuCores = computed(() => cpuCoreCount());
+const concurrencyMax = computed(() => maxBatchConcurrency());
+
+function handleConcurrencyChange(value: number) {
+  if (value === batchConcurrency.value) return;
+  setBatchConcurrency(value);
+  showToast(t('toastConcurrencySet', { count: batchConcurrency.value }), 'success');
+}
+
 function handleModelCardSelect(model: ModelDescriptor) {
   if (modelTasks[model.id].status === 'downloading') return;
   if (selectedModelId.value !== model.id) {
@@ -366,6 +383,7 @@ onMounted(async () => {
   initTheme();
   initLocale();
   initGpuAcceleration();
+  initBatchConcurrency();
   await refreshCacheInfo();
   if (!selectedTask.value.cached) {
     void handleDownloadModel(selectedModel.value, { notify: false });
@@ -645,6 +663,47 @@ onBeforeUnmount(() => {
                     :aria-label="t('perfGpuHeading')"
                     @update:model-value="handleToggleGpu"
                   />
+                </div>
+              </section>
+
+              <section class="rounded-2xl border border-border/80 bg-card/40 p-4 sm:p-5">
+                <div class="flex items-start gap-3.5">
+                  <span
+                    class="flex size-11 shrink-0 items-center justify-center rounded-xl bg-muted/70 text-primary"
+                  >
+                    <Cpu class="size-5" />
+                  </span>
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="flex items-start justify-between gap-3">
+                      <h2 class="text-[15px] font-medium">
+                        {{ t('perfConcurrencyHeading') }}
+                      </h2>
+                      <span
+                        class="shrink-0 rounded-full border border-border px-2 py-0.5 text-[12px] tabular text-muted-foreground"
+                      >
+                        {{ t('perfConcurrencyValue', { count: batchConcurrency }) }}
+                      </span>
+                    </div>
+                    <p class="text-[12px] leading-relaxed text-muted-foreground">
+                      {{ t('perfConcurrencyDescription') }}
+                    </p>
+                  </div>
+                </div>
+                <div class="mt-4 space-y-1">
+                  <Slider
+                    :model-value="batchConcurrency"
+                    :min="1"
+                    :max="concurrencyMax"
+                    :step="1"
+                    :aria-label="t('perfConcurrencyHeading')"
+                    @update:model-value="handleConcurrencyChange"
+                  />
+                  <div class="flex items-center justify-between text-[11px] tabular text-muted-foreground">
+                    <span>1</span>
+                    <span>
+                      {{ t('perfConcurrencyMaxHint', { max: concurrencyMax, cores: cpuCores }) }}
+                    </span>
+                  </div>
                 </div>
               </section>
             </div>

@@ -23,7 +23,6 @@ const props = defineProps<{
   hasSource: boolean;
   hasMask: boolean;
   hasResult: boolean;
-  viewingOriginal: boolean;
   processing: boolean;
   stage: 'prepare' | 'inference' | null;
   selectedModel: string;
@@ -95,12 +94,7 @@ const modelOptions = computed(() =>
 );
 
 const processDisabled = computed(
-  () =>
-    !props.hasSource ||
-    props.processing ||
-    props.batchRunning ||
-    props.viewingOriginal ||
-    props.modelState !== 'ready',
+  () => !props.hasSource || props.processing || props.batchRunning || props.modelState !== 'ready',
 );
 
 const processAllDisabled = computed(() => props.busy || props.batchCount < 2 || props.modelState !== 'ready');
@@ -111,14 +105,12 @@ const processLabel = computed(() => {
   if (props.processing) {
     return props.stage === 'inference' ? t('processInpainting') : t('processPreparing');
   }
-  if (props.viewingOriginal) return t('processViewingOriginal');
   if (props.modelState === 'loading') return t('processModelLoading');
   return t('processStart');
 });
 
 const hint = computed(() => {
   if (!props.hasSource) return t('hintNoSource');
-  if (props.viewingOriginal) return t('hintOriginal');
   if (props.modelState === 'loading') {
     return t('hintLoading', { size: formatBytes(currentModel.value.expectedBytes) });
   }

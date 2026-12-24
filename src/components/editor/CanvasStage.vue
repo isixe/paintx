@@ -15,16 +15,14 @@ const props = defineProps<{
   brushSize: number;
   maskVisible: boolean;
   busy?: boolean;
-  compareImage?: ImageBitmap | null;
-  compareSplit?: number;
 }>();
 
 const emit = defineEmits<{
   'mask-change': [value: boolean];
   'history-change': [value: { canUndo: boolean; canRedo: boolean }];
+  'mask-branch': [];
   'view-change': [value: { zoom: number }];
   'update:brushSize': [value: number];
-  'update:compareSplit': [value: number];
 }>();
 
 const containerRef = ref<HTMLDivElement | null>(null);
@@ -41,7 +39,6 @@ const zoom = ref(1);
 const panX = ref(0);
 const panY = ref(0);
 const hasMask = ref(false);
-const hoverAxis = ref(false);
 const history = ref<Blob[]>([]);
 const cursorIndex = ref(-1);
 const brushMenu = ref<{ x: number; y: number } | null>(null);
@@ -49,7 +46,7 @@ const brushMenu = ref<{ x: number; y: number } | null>(null);
 let cursor: { x: number; y: number } | null = null;
 let rafId = 0;
 
-type Interaction = 'idle' | 'paint' | 'pan' | 'pinch' | 'compare';
+type Interaction = 'idle' | 'paint' | 'pan' | 'pinch';
 let interaction: Interaction = 'idle';
 let activePointer: number | null = null;
 let panStart = { x: 0, y: 0, panX: 0, panY: 0 };
@@ -67,13 +64,7 @@ let resizeObserver: ResizeObserver | null = null;
 
 const wrapperClass = computed(() => [
   'checkerboard relative h-full w-full touch-none overflow-hidden select-none',
-  hoverAxis.value
-    ? 'cursor-col-resize'
-    : props.tool === 'rect'
-      ? 'cursor-crosshair'
-      : props.tool === 'pan'
-        ? 'cursor-grab'
-        : 'cursor-none',
+  props.tool === 'rect' ? 'cursor-crosshair' : props.tool === 'pan' ? 'cursor-grab' : 'cursor-none',
 ]);
 
 function clamp(value: number, min: number, max: number) {
@@ -147,16 +138,6 @@ function render() {
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(img, 0, 0, img.width, img.height);
 
-  const split = clamp(props.compareSplit ?? 0, 0, 1);
-  if (props.compareImage && split > 0) {
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, img.width * split, img.height);
-    ctx.clip();
-    ctx.drawImage(props.compareImage, 0, 0, img.width, img.height);
-    ctx.restore();
-  }
-
   if (props.maskVisible && tintCanvas && (hasMask.value || interaction === 'paint')) {
     ctx.globalAlpha = 0.5;
     ctx.drawImage(tintCanvas, 0, 0);
@@ -181,12 +162,10 @@ function render() {
 
   const showBrushRing =
     !props.busy &&
-    !hoverAxis.value &&
     cursor &&
     (props.tool === 'brush' || props.tool === 'erase') &&
     interaction !== 'pan' &&
-    interaction !== 'pinch' &&
-    interaction !== 'compare';
+    interaction !== 'pinch';
   if (showBrushRing && cursor) {
     const radius = Math.max(2.5, (props.brushSize * zoom.value) / 2);
     ctx.save();
@@ -200,69 +179,6 @@ function render() {
     ctx.stroke();
     ctx.restore();
   }
-
-  const axis = getAxisMetrics();
-  if (axis) {
-    const { x, top, bottom, handleY } = axis;
-    ctx.save();
-    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(x, top);
-    ctx.lineTo(x, bottom);
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(x, top);
-    ctx.lineTo(x, bottom);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.arc(x, handleY, 14, 0, Math.PI * 2);
-    ctx.fillStyle = '#ffffff';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-    ctx.fillStyle = '#111827';
-    ctx.font = 'bold 15px ui-sans-serif, system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('‹ ›', x, handleY + 1);
-    ctx.restore();
-  }
-}
-
-function getAxisMetrics() {
-  const img = props.image;
-  const container = containerRef.value;
-  if (!img || !props.compareImage || !container) return null;
-  const split = clamp(props.compareSplit ?? 0, 0, 1);
-  const x = panX.value + img.width * split * zoom.value;
-  const top = panY.value;
-  const bottom = panY.value + img.height * zoom.value;
-  const ch = container.clientHeight;
-  const handleY = clamp((top + bottom) / 2, 22, Math.max(22, ch - 22));
-  return { x, top, bottom, handleY, split };
-}
-
-function hitAxis(localX: number, localY: number): boolean {
-  const axis = getAxisMetrics();
-  if (!axis) return false;
-  const nearHandle = Math.hypot(localX - axis.x, localY - axis.handleY) <= 18;
-  if (axis.split < 0.02 || axis.split > 0.98) return nearHandle;
-  const nearLine = Math.abs(localX - axis.x) <= 10 && localY >= axis.top - 4 && localY <= axis.bottom + 4;
-  return nearHandle || nearLine;
-}
-
-function updateCompareFromClientX(clientX: number) {
-  const canvas = canvasRef.value;
-  const img = props.image;
-  if (!canvas || !img || !props.compareImage) return;
-  const rect = canvas.getBoundingClientRect();
-  const imageX = (clientX - rect.left - panX.value) / zoom.value;
-  emit('update:compareSplit', clamp(imageX / img.width, 0, 1));
 }
 
 function fitView() {
@@ -419,6 +335,7 @@ async function commitStroke() {
   if (next.length > MAX_HISTORY) next.splice(0, next.length - MAX_HISTORY);
   history.value = next;
   cursorIndex.value = next.length - 1;
+  emit('mask-branch');
   emitHistory();
   refreshHasMask();
   scheduleRender();
@@ -606,25 +523,6 @@ function onPointerDown(event: PointerEvent) {
     return;
   }
 
-  const compareCanvas = canvasRef.value;
-  if (event.button === 0 && props.compareImage && compareCanvas) {
-    const rect = compareCanvas.getBoundingClientRect();
-    if (hitAxis(event.clientX - rect.left, event.clientY - rect.top)) {
-      if (interaction === 'paint') cancelStroke();
-      try {
-        compareCanvas.setPointerCapture(event.pointerId);
-      } catch {
-        /* ignore */
-      }
-      activePointer = event.pointerId;
-      interaction = 'compare';
-      isPanning.value = false;
-      hoverAxis.value = true;
-      updateCompareFromClientX(event.clientX);
-      return;
-    }
-  }
-
   const wantPan = event.button === 1 || props.tool === 'pan';
   if (!wantPan && props.busy) return;
 
@@ -676,25 +574,6 @@ function onPointerMove(event: PointerEvent) {
   if (interaction === 'pinch') {
     applyPinch();
     return;
-  }
-
-  const canvasRect = canvas.getBoundingClientRect();
-  const localX = event.clientX - canvasRect.left;
-  const localY = event.clientY - canvasRect.top;
-
-  if (interaction === 'compare') {
-    cursor = { x: localX, y: localY };
-    updateCompareFromClientX(event.clientX);
-    scheduleRender();
-    return;
-  }
-
-  if (interaction === 'idle') {
-    const nextHover = props.compareImage ? hitAxis(localX, localY) : false;
-    if (nextHover !== hoverAxis.value) {
-      hoverAxis.value = nextHover;
-      scheduleRender();
-    }
   }
 
   // Movement beyond a few pixels counts as drawing intent, not a long-press.
@@ -783,7 +662,6 @@ function onPointerUp(event: PointerEvent) {
 function onPointerLeave() {
   if (interaction === 'idle') {
     cursor = null;
-    if (hoverAxis.value) hoverAxis.value = false;
     emitView();
     scheduleRender();
   }
@@ -828,16 +706,6 @@ function onWheel(event: WheelEvent) {
 
 function onKeyDown(event: KeyboardEvent) {
   if (event.key === 'Escape') brushMenu.value = null;
-  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
-  const mod = event.ctrlKey || event.metaKey;
-  if (mod && event.key.toLowerCase() === 'z') {
-    event.preventDefault();
-    if (event.shiftKey) redo();
-    else undo();
-  } else if (mod && event.key.toLowerCase() === 'y') {
-    event.preventDefault();
-    redo();
-  }
 }
 
 function setupMask(image: ImageBitmap | null) {
@@ -902,19 +770,6 @@ watch(
   (tool) => {
     if (tool !== 'brush' && tool !== 'erase') brushMenu.value = null;
   },
-);
-
-watch(
-  () => props.compareImage,
-  (image) => {
-    if (!image) hoverAxis.value = false;
-    scheduleRender();
-  },
-);
-
-watch(
-  () => props.compareSplit,
-  () => scheduleRender(),
 );
 
 onMounted(() => {
