@@ -777,20 +777,16 @@ async function handleProcessAll() {
   batchRunning.value = true;
   try {
     const active = activeItem.value;
-    let activeMaskBlob: Blob | null = null;
     if (active) {
       const exported = (await canvasStage.value?.exportMask()) ?? null;
       active.maskBlob = exported;
       active.hasMask = Boolean(exported);
-      activeMaskBlob = exported;
     }
 
     const jobs: Array<{ item: BatchItem; blob: Blob }> = [];
     for (const item of items.value) {
-      const blob = item.maskBlob ?? activeMaskBlob;
+      const blob = item.maskBlob;
       if (!blob) continue;
-      item.maskBlob = blob;
-      item.hasMask = true;
       jobs.push({ item, blob });
     }
     if (!jobs.length) {
