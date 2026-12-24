@@ -9,6 +9,7 @@ import {
   LoaderCircle,
   Sparkles,
   Trash,
+  Trash2,
 } from '@lucide/vue';
 import Button from '@/components/ui/Button.vue';
 import Select from '@/components/ui/Select.vue';
@@ -48,6 +49,7 @@ const emit = defineEmits<{
   selectModel: [id: string];
   retryModel: [];
   clearMask: [];
+  clearAll: [];
   upload: [];
   toggleGpu: [enabled: boolean];
 }>();
@@ -178,6 +180,15 @@ function onFormatChange(value: string) {
           <span class="truncate">{{ t('clearMask') }}</span>
         </Button>
       </div>
+      <Button
+        variant="outline"
+        class="w-full border-destructive/40 text-[14px] text-destructive hover:bg-destructive/10 hover:text-destructive"
+        :disabled="props.busy || !props.hasSource"
+        @click="emit('clearAll')"
+      >
+        <Trash2 class="size-3.5" />
+        <span class="truncate">{{ t('clearAllImages') }}</span>
+      </Button>
     </div>
 
     <div class="flex-1 space-y-6 overflow-y-auto p-4">

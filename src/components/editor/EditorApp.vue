@@ -604,6 +604,18 @@ function clearMask() {
   }
 }
 
+function clearAllImages() {
+  if (anyProcessing.value || switching.value) return;
+  for (const item of items.value) cleanupItem(item);
+  items.value = [];
+  activeIndex.value = 0;
+  batchTotal.value = 0;
+  batchFinished.value = 0;
+  historyState.canUndo = false;
+  historyState.canRedo = false;
+  showToast(t('toastImagesCleared'), 'success');
+}
+
 function stepImage(delta: number) {
   const count = items.value.length;
   if (count < 2 || switching.value) return;
@@ -1210,6 +1222,7 @@ onBeforeUnmount(() => {
           @export-result="exportResult"
           @retry-model="handleReloadModel"
           @clear-mask="clearMask"
+          @clear-all="clearAllImages"
           @select-model="handleSelectModel"
           @toggle-gpu="handleToggleGpu"
           @upload="openFilePicker"
@@ -1245,6 +1258,7 @@ onBeforeUnmount(() => {
           @export-result="exportResult"
           @retry-model="handleReloadModel"
           @clear-mask="clearMask"
+          @clear-all="clearAllImages"
           @select-model="handleSelectModel"
           @toggle-gpu="handleToggleGpu"
           @upload="openFilePicker"
