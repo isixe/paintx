@@ -1172,7 +1172,7 @@ onBeforeUnmount(() => {
                 <LoaderCircle class="size-4 animate-spin" />
               </span>
               <span
-                v-else-if="item.result"
+                v-else-if="item.result && !item.hasMask"
                 class="absolute right-1 bottom-1 size-2 rounded-full bg-success ring-2 ring-card"
               />
               <span
