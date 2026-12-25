@@ -183,6 +183,7 @@ type ModelLoader = (
 
 const acceptAttr = ACCEPTED_IMAGE_TYPES.join(',');
 const bgUrl = `${import.meta.env.BASE_URL}images/page/bg.jpg`;
+const bgDecorationUrl = `${import.meta.env.BASE_URL}images/page/bg_decoration.png`;
 
 function showToast(message: string, kind: 'info' | 'success' | 'error' = 'info') {
   toast.value = { message, kind };
@@ -1085,13 +1086,25 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="rootRef"
-    class="relative flex h-dvh flex-col overflow-hidden bg-background bg-cover bg-center text-foreground"
+    class="relative flex h-dvh flex-col overflow-hidden bg-background text-foreground"
+    :class="source ? '' : 'bg-cover bg-center'"
     :style="source ? undefined : { backgroundImage: `url('${bgUrl}')` }"
     @dragenter="onDragEnter"
     @dragover="onDragOver"
     @dragleave="onDragLeave"
     @drop="onDrop"
   >
+    <div
+      v-if="!source"
+      class="pointer-events-none absolute inset-0 bg-cover bg-center dark:opacity-25"
+      :style="{ backgroundImage: `url('${bgDecorationUrl}')` }"
+      aria-hidden="true"
+    />
+    <div
+      v-if="!source"
+      class="pointer-events-none absolute inset-0 hidden bg-slate-950/70 dark:block"
+      aria-hidden="true"
+    />
     <input
       ref="fileInput"
       type="file"

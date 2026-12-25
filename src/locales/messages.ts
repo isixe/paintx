@@ -1,7 +1,7 @@
 export type Locale = 'zh' | 'en';
 
 const zh = {
-  appSubtitle: '浏览器本地水印擦除 · 蒙版修复',
+  appSubtitle: '去除水印 · 修复图片',
   metaTitle: 'PaintX · 浏览器本地水印擦除与蒙版修复',
   metaDescription:
     '在浏览器中本地擦除水印与杂物：涂抹蒙版，AI 修复模型通过 onnxruntime-web 在本机 WASM 中补全画面，图片不会上传。',
@@ -30,15 +30,20 @@ const zh = {
   clearMask: '清空蒙版',
   fitView: '适应窗口',
 
-  emptyTitle: '擦除水印，修复画面',
-  emptyDescription:
-    '上传图片，涂抹想去掉的区域，AI 修复模型会在浏览器里补全背景。全程本地完成，图片不会离开你的设备。',
+  emptyHeroLine1: '去除水印，',
+  emptyHeroRestore: '还原',
+  emptyHeroRest: '清晰画面',
+  emptyHeroSubtitle1: '上传图片，选择要移除的区域，',
+  emptyHeroSubtitle2: '几秒钟内，获得干净无水印的画面。',
   emptyDropPrefix: '拖拽图片到这里，或',
   emptyDropAction: '点击选择',
-  emptyFormats: '支持 PNG · JPEG · WebP · AVIF，也支持 Ctrl+V 粘贴',
-  emptyFeatureLocal: '图片不上传',
-  emptyFeatureWasm: 'WASM 本地推理',
-  emptyFeatureMask: '画笔 / 矩形蒙版',
+  emptyFormats: '支持 PNG · JPEG · WebP · AVIF 等格式',
+  emptyFeatureLocalTitle: '图片不上传',
+  emptyFeatureLocalDesc: '隐私安全无忧',
+  emptyFeatureWasmTitle: 'WASM 本地推理',
+  emptyFeatureWasmDesc: '快速且高效',
+  emptyFeatureExportTitle: '编辑与导出',
+  emptyFeatureExportDesc: 'PNG, JPG, WebP',
 
   progressPrepare: '准备模型…',
   progressCaching: '正在写入缓存并启动 WASM…',
@@ -304,7 +309,7 @@ const zh = {
 export type MessageKey = keyof typeof zh;
 
 const en: Record<MessageKey, string> = {
-  appSubtitle: 'Local watermark removal & mask inpainting',
+  appSubtitle: 'Remove Watermarks · Restore Images',
   metaTitle: 'PaintX · Local Watermark Removal & Mask Inpainting',
   metaDescription:
     'Remove watermarks and unwanted objects locally in your browser. Paint a mask and let an AI inpainting model restore the image with onnxruntime-web WASM. Images are never uploaded.',
@@ -334,15 +339,20 @@ const en: Record<MessageKey, string> = {
   clearMask: 'Clear mask',
   fitView: 'Fit to window',
 
-  emptyTitle: 'Erase watermarks, restore the image',
-  emptyDescription:
-    'Upload an image and paint over what you want gone. The AI inpainting model fills in the background right in your browser. Everything stays on your device.',
-  emptyDropPrefix: 'Drag an image here, or',
-  emptyDropAction: 'click to choose',
-  emptyFormats: 'Supports PNG · JPEG · WebP · AVIF, or paste with Ctrl+V',
-  emptyFeatureLocal: 'Images stay local',
-  emptyFeatureWasm: 'Local WASM inference',
-  emptyFeatureMask: 'Brush / rectangle mask',
+  emptyHeroLine1: 'Remove Watermarks,',
+  emptyHeroRestore: 'Restore',
+  emptyHeroRest: 'Your Images',
+  emptyHeroSubtitle1: 'Upload an image, select the area to remove,',
+  emptyHeroSubtitle2: 'Get a clean, watermark-free result in seconds.',
+  emptyDropPrefix: 'Drag and drop an image here, or',
+  emptyDropAction: 'click to select',
+  emptyFormats: 'Supports PNG · JPEG · WebP · AVIF, and more',
+  emptyFeatureLocalTitle: 'No Upload',
+  emptyFeatureLocalDesc: 'Your privacy matters',
+  emptyFeatureWasmTitle: 'Powered by WASM',
+  emptyFeatureWasmDesc: 'Fast & Efficient',
+  emptyFeatureExportTitle: 'Edit & Export',
+  emptyFeatureExportDesc: 'PNG, JPG, WebP',
 
   progressPrepare: 'Preparing model…',
   progressCaching: 'Writing cache and starting WASM…',
