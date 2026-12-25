@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
 import { ChevronDown, CircleCheck } from '@lucide/vue';
+import { computed, ref } from 'vue';
 import {
   SelectContent,
   SelectGroup,
@@ -14,7 +15,6 @@ import {
   SelectValue,
   SelectViewport,
 } from 'reka-ui';
-import { computed } from 'vue';
 import { cn } from '@/lib/cn';
 
 export interface SelectOption {
@@ -51,6 +51,21 @@ const groupedOptions = computed(() => {
   }
   return sections;
 });
+
+/** Collapsed group labels; collapse state persists across dropdown opens. */
+const collapsedGroups = ref(new Set<string>());
+
+function toggleGroup(label: string) {
+  const next = new Set(collapsedGroups.value);
+  if (next.has(label)) next.delete(label);
+  else next.add(label);
+  collapsedGroups.value = next;
+}
+
+/** Selected label rendered into the trigger, so a collapsed selected group still shows text. */
+const selectedLabel = computed(
+  () => props.options.find((option) => option.value === props.modelValue)?.label ?? '',
+);
 </script>
 
 <template>
@@ -67,7 +82,9 @@ const groupedOptions = computed(() => {
         )
       "
     >
-      <SelectValue :placeholder="props.placeholder ?? t('selectPlaceholder')" />
+      <SelectValue :placeholder="props.placeholder ?? t('selectPlaceholder')">{{
+        selectedLabel
+      }}</SelectValue>
       <SelectIcon>
         <ChevronDown class="size-4 opacity-60" />
       </SelectIcon>
@@ -80,27 +97,35 @@ const groupedOptions = computed(() => {
       >
         <SelectViewport class="p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <template v-for="(section, sectionIndex) in groupedOptions" :key="section.label ?? '__ungrouped'">
-            <SelectGroup :class="cn(sectionIndex > 0 && 'mt-1.5 border-t border-border/60 pt-1.5')">
+            <SelectGroup :class="cn(sectionIndex > 0 && section.label && 'mt-2')">
               <SelectLabel
                 v-if="section.label"
-                class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground"
+                class="flex cursor-pointer select-none items-center justify-between rounded-md px-2.5 py-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground transition-colors hover:text-foreground"
+                @click.stop="toggleGroup(section.label)"
               >
                 {{ section.label }}
+                <ChevronDown
+                  class="size-3.5 transition-transform"
+                  :class="collapsedGroups.has(section.label) ? '-rotate-90' : ''"
+                  aria-hidden="true"
+                />
               </SelectLabel>
-              <SelectItem
-                v-for="option in section.options"
-                :key="option.value"
-                :value="option.value"
-                class="flex w-full cursor-pointer select-none items-center gap-2 rounded-md py-1.5 pr-2.5 pl-2.5 text-[14px] outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
-              >
-                <div class="flex min-w-0 flex-1 flex-col">
-                  <SelectItemText>{{ option.label }}</SelectItemText>
-                  <span v-if="option.description" class="text-[12px] leading-snug text-muted-foreground">
-                    {{ option.description }}
-                  </span>
-                </div>
-                <CircleCheck v-if="option.done" class="size-3.5 shrink-0 text-success" aria-hidden="true" />
-              </SelectItem>
+              <template v-if="!section.label || !collapsedGroups.has(section.label)">
+                <SelectItem
+                  v-for="option in section.options"
+                  :key="option.value"
+                  :value="option.value"
+                  class="flex w-full cursor-pointer select-none items-center gap-2 rounded-md py-1.5 pr-2.5 pl-2.5 text-[14px] outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[state=checked]:bg-accent data-[state=checked]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50"
+                >
+                  <div class="flex min-w-0 flex-1 flex-col">
+                    <SelectItemText>{{ option.label }}</SelectItemText>
+                    <span v-if="option.description" class="text-[12px] leading-snug text-muted-foreground">
+                      {{ option.description }}
+                    </span>
+                  </div>
+                  <CircleCheck v-if="option.done" class="size-3.5 shrink-0 text-success" aria-hidden="true" />
+                </SelectItem>
+              </template>
             </SelectGroup>
           </template>
         </SelectViewport>
