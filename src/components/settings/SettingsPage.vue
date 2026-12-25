@@ -531,7 +531,9 @@ onBeforeUnmount(() => {
           </div>
         </aside>
 
-        <main class="min-h-0 min-w-0 flex-1 overflow-y-auto">
+        <main
+          class="min-h-0 min-w-0 flex-1 overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           <div class="mx-auto w-full max-w-3xl p-4 sm:p-6 lg:p-8">
             <header class="mb-6 space-y-1.5">
               <h1 class="text-[15px] font-semibold tracking-tight">
@@ -543,7 +545,7 @@ onBeforeUnmount(() => {
             </header>
 
             <div v-if="activeSection === 'model'">
-              <section v-for="group in MODEL_GROUPS" :key="group.id" class="mb-8 last:mb-0">
+              <section v-for="group in MODEL_GROUPS" :key="group.id" class="mb-5 last:mb-0">
                 <h3>
                   <button
                     type="button"
