@@ -63,7 +63,9 @@ export const MODELS: ModelDescriptor[] = [
     input: 'image-mask-f32',
     descKey: 'modelDescDeepfill',
     sources: 'https://huggingface.co/Libroka/deepfillv2/resolve/main/deepfillv2_places2_512.onnx',
-    mirrors: ['https://hf-mirror.com/Libroka/deepfillv2/resolve/main/deepfillv2_places2_512.onnx'],
+    mirrors: [
+      'https://www.modelscope.cn/models/Rokaa111/deepfillv2/resolve/master/deepfillv2_places2_512.onnx',
+    ],
   },
   {
     id: 'hayai-nano-512',
