@@ -79,8 +79,8 @@ const groupedOptions = computed(() => {
         class="z-[80] max-h-72 min-w-[var(--reka-select-trigger-width)] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95"
       >
         <SelectViewport class="p-1">
-          <template v-for="section in groupedOptions" :key="section.label ?? '__ungrouped'">
-            <SelectGroup>
+          <template v-for="(section, sectionIndex) in groupedOptions" :key="section.label ?? '__ungrouped'">
+            <SelectGroup :class="cn(sectionIndex > 0 && 'mt-1.5 border-t border-border/60 pt-1.5')">
               <SelectLabel
                 v-if="section.label"
                 class="px-2.5 pt-1.5 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground"

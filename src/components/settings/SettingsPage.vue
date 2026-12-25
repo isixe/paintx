@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import {
   ArrowLeft,
   Check,
+  ChevronDown,
   CircleCheck,
   CircleExclamationPoint,
   Pin,
@@ -162,6 +163,15 @@ const selectedTask = computed(() => modelTasks[selectedModel.value.id]);
 const defaultModelId = ref(readDefaultModelId());
 
 const cachedModels = computed(() => MODELS.filter((model) => modelTasks[model.id].cached));
+
+const collapsedModelGroups = ref(new Set<string>());
+
+function toggleModelGroup(groupId: string) {
+  const next = new Set(collapsedModelGroups.value);
+  if (next.has(groupId)) next.delete(groupId);
+  else next.add(groupId);
+  collapsedModelGroups.value = next;
+}
 const totalCachedBytes = computed(() =>
   cachedModels.value.reduce((sum, model) => sum + modelTasks[model.id].bytes, 0),
 );
@@ -533,13 +543,25 @@ onBeforeUnmount(() => {
             </header>
 
             <div v-if="activeSection === 'model'">
-              <section v-for="group in MODEL_GROUPS" :key="group.id" class="mb-5 last:mb-0">
-                <h3
-                  class="mb-2.5 px-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
-                >
-                  {{ group.label }}
+              <section v-for="group in MODEL_GROUPS" :key="group.id" class="mb-8 last:mb-0">
+                <h3>
+                  <button
+                    type="button"
+                    class="flex w-full items-center justify-between rounded-md px-1 py-1 text-left transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                    :aria-expanded="!collapsedModelGroups.has(group.id)"
+                    @click="toggleModelGroup(group.id)"
+                  >
+                    <span class="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                      {{ group.label }}
+                    </span>
+                    <ChevronDown
+                      class="size-3.5 text-muted-foreground transition-transform"
+                      :class="collapsedModelGroups.has(group.id) ? '-rotate-90' : ''"
+                      aria-hidden="true"
+                    />
+                  </button>
                 </h3>
-                <ul class="space-y-2.5">
+                <ul v-show="!collapsedModelGroups.has(group.id)" class="mt-2 space-y-2.5">
                   <li
                     v-for="model in group.models"
                     :key="model.id"
