@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import {
   Check,
   ChevronDown,
@@ -91,6 +91,13 @@ const switching = ref(false);
 /** Image area view: 'canvas' edits the active image, 'list' shows the batch list overlay. */
 const viewMode = ref<'canvas' | 'list'>('canvas');
 const selectedIds = ref(new Set<number>());
+// The canvas/list switcher is hidden for a single image; never stay in list view then.
+watch(
+  () => items.value.length,
+  (count) => {
+    if (count <= 1 && viewMode.value === 'list') viewMode.value = 'canvas';
+  },
+);
 
 const activeItem = computed<BatchItem | null>(() => items.value[activeIndex.value] ?? null);
 const source = computed(() => activeItem.value?.source ?? null);
@@ -1159,7 +1166,7 @@ onBeforeUnmount(() => {
         </div>
 
         <div
-          v-if="source"
+          v-if="source && items.length > 1"
           class="absolute top-3 right-3 z-10 flex items-center gap-0.5 rounded-lg border border-border/80 bg-card/90 p-1 shadow-xl backdrop-blur-xl"
           role="group"
           :aria-label="t('viewMode')"
