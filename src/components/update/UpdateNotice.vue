@@ -59,6 +59,7 @@ function close() {
             target="_blank"
             rel="noopener noreferrer"
             class="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-border bg-background/70 px-2.5 py-1.5 text-[12px] transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+            @click="close"
           >
             <Download class="size-3.5" />
             {{ t('updateNoticeAction') }}
