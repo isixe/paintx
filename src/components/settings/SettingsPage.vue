@@ -545,7 +545,7 @@ onBeforeUnmount(() => {
             </header>
 
             <div v-if="activeSection === 'model'">
-              <section v-for="group in MODEL_GROUPS" :key="group.id" class="mb-5 last:mb-0">
+              <section v-for="group in MODEL_GROUPS" :key="group.id" class="mb-3 last:mb-0">
                 <h3>
                   <button
                     type="button"
