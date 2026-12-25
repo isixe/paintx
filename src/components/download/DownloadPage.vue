@@ -85,6 +85,44 @@ const recommendedAsset = computed(() => {
 });
 const releaseNotes = computed(() => release.value?.body?.trim() ?? '');
 
+function cleanInlineMarkdown(text: string): string {
+  return text
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/`([^`]+)`/g, '$1')
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1');
+}
+
+interface ReleaseNoteBlock {
+  kind: 'heading' | 'bullet' | 'note' | 'text';
+  text: string;
+}
+
+const releaseNoteBlocks = computed<ReleaseNoteBlock[]>(() => {
+  if (!releaseNotes.value) return [];
+  const blocks: ReleaseNoteBlock[] = [];
+  for (const rawLine of releaseNotes.value.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('# ')) continue;
+    const heading = line.match(/^#{2,6}\s+(.*)$/);
+    if (heading) {
+      blocks.push({ kind: 'heading', text: cleanInlineMarkdown(heading[1]) });
+      continue;
+    }
+    const bullet = line.match(/^[-*+]\s+(.*)$/);
+    if (bullet) {
+      blocks.push({ kind: 'bullet', text: cleanInlineMarkdown(bullet[1]) });
+      continue;
+    }
+    const note = line.match(/^>\s?(.*)$/);
+    if (note) {
+      blocks.push({ kind: 'note', text: cleanInlineMarkdown(note[1]) });
+      continue;
+    }
+    blocks.push({ kind: 'text', text: cleanInlineMarkdown(line) });
+  }
+  return blocks;
+});
+
 const publishedAt = computed(() => {
   if (!release.value?.published_at) return null;
   try {
@@ -264,9 +302,29 @@ onBeforeUnmount(() => {
               <h3 class="text-[13px] font-medium">
                 {{ t('downloadReleaseNotes') }}
               </h3>
-              <pre
-                class="whitespace-pre-wrap rounded-xl bg-muted/40 p-3 text-[12px] leading-relaxed text-foreground/85"
-                >{{ releaseNotes || t('noReleaseNotes') }}</pre>
+              <div
+                class="space-y-1.5 rounded-xl bg-muted/40 p-3 text-[12px] leading-relaxed text-foreground/85"
+              >
+                <template v-if="releaseNoteBlocks.length">
+                  <template v-for="(block, index) in releaseNoteBlocks" :key="index">
+                    <p
+                      v-if="block.kind === 'heading'"
+                      class="pt-1 text-[13px] font-medium text-foreground first:pt-0"
+                    >
+                      {{ block.text }}
+                    </p>
+                    <p v-else-if="block.kind === 'bullet'" class="flex gap-2">
+                      <span class="mt-[0.45rem] size-1 shrink-0 rounded-full bg-muted-foreground/70" />
+                      <span>{{ block.text }}</span>
+                    </p>
+                    <p v-else-if="block.kind === 'note'" class="text-muted-foreground">
+                      {{ block.text }}
+                    </p>
+                    <p v-else>{{ block.text }}</p>
+                  </template>
+                </template>
+                <p v-else>{{ t('noReleaseNotes') }}</p>
+              </div>
             </div>
           </section>
 
