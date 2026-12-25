@@ -204,7 +204,7 @@ function onFormatChange(value: string) {
             :model-value="selectedModel"
             :options="modelOptions"
             :disabled="props.busy"
-            content-class="w-72 max-w-[calc(100vw-2rem)]"
+            content-class="w-96 max-w-[calc(100vw-2rem)]"
             @update:model-value="emit('selectModel', $event)"
           />
         </div>
