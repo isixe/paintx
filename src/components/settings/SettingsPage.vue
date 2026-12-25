@@ -41,7 +41,7 @@ import {
   maxBatchConcurrency,
   setBatchConcurrency,
 } from '@/lib/concurrency';
-import { MODELS, getModelById, type ModelDescriptor } from '@/lib/config';
+import { MODELS, MODEL_GROUPS, getModelById, type ModelDescriptor } from '@/lib/config';
 import { cn } from '@/lib/cn';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
 import { formatBytes } from '@/lib/image';
@@ -533,117 +533,126 @@ onBeforeUnmount(() => {
             </header>
 
             <div v-if="activeSection === 'model'">
-              <ul class="space-y-2.5">
-                <li
-                  v-for="model in MODELS"
-                  :key="model.id"
-                  class="flex cursor-pointer items-center gap-2.5 rounded-xl border bg-[#fff] p-3 transition"
-                  :class="
-                    model.id === selectedModelId
-                      ? 'border-primary/60 ring-1 ring-primary/30'
-                      : 'border-border/70 hover:border-border'
-                  "
-                  @click="handleModelCardSelect(model)"
+              <section v-for="group in MODEL_GROUPS" :key="group.id" class="mb-5 last:mb-0">
+                <h3
+                  class="mb-2.5 px-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
                 >
-                  <div class="min-w-0 flex-1">
-                    <span class="block text-[15px] font-medium text-foreground">{{ model.label }}</span>
-                    <span class="mt-1 block text-[12px] leading-relaxed text-muted-foreground">
-                      {{ t(model.descKey) }}
-                    </span>
-                    <div
-                      v-if="modelTasks[model.id].status === 'downloading'"
-                      class="mt-2.5 space-y-1"
-                      role="progressbar"
-                      :aria-label="t('downloadProgressAria', { label: model.label })"
-                      aria-valuemin="0"
-                      aria-valuemax="100"
-                      :aria-valuenow="progressPercent(modelTasks[model.id])"
-                    >
-                      <div class="flex items-center justify-between gap-2 text-[12px] text-muted-foreground">
-                        <span class="tabular">
-                          {{ formatBytes(modelTasks[model.id].loaded) }} /
-                          {{ formatBytes(modelTasks[model.id].total) }}
-                        </span>
-                        <span class="font-medium tabular text-foreground">
-                          {{ progressPercent(modelTasks[model.id]) }}%
-                        </span>
-                      </div>
-                      <div class="h-1.5 overflow-hidden rounded-full bg-muted">
-                        <div
-                          class="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
-                          :style="{
-                            width: `${Math.max(2, progressPercent(modelTasks[model.id]))}%`,
-                          }"
-                        />
-                      </div>
-                    </div>
-                    <p v-else class="mt-2 text-[12px] text-muted-foreground">
-                      {{
-                        formatBytes(
-                          modelTasks[model.id].cached ? modelTasks[model.id].bytes : model.expectedBytes,
-                        )
-                      }}
-                    </p>
-                  </div>
-                  <CircleCheck
-                    v-if="modelTasks[model.id].cached"
-                    class="size-4 shrink-0 text-success"
-                    aria-hidden="true"
-                  />
-                  <div class="flex shrink-0 items-center gap-0.5">
-                    <button
-                      type="button"
-                      class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
-                      :disabled="modelTasks[model.id].status === 'downloading'"
-                      :title="
-                        modelTasks[model.id].cached
-                          ? t('reloadFromSource')
-                          : t('modelDownload', { label: model.label })
-                      "
-                      :aria-label="
-                        modelTasks[model.id].cached
-                          ? t('reloadFromSource')
-                          : t('modelDownload', { label: model.label })
-                      "
-                      @click.stop="handleCardDownload(model)"
-                    >
-                      <LoaderCircle
+                  {{ group.label }}
+                </h3>
+                <ul class="space-y-2.5">
+                  <li
+                    v-for="model in group.models"
+                    :key="model.id"
+                    class="flex cursor-pointer items-center gap-2.5 rounded-xl border bg-[#fff] p-3 transition"
+                    :class="
+                      model.id === selectedModelId
+                        ? 'border-primary/60 ring-1 ring-primary/30'
+                        : 'border-border/70 hover:border-border'
+                    "
+                    @click="handleModelCardSelect(model)"
+                  >
+                    <div class="min-w-0 flex-1">
+                      <span class="block text-[15px] font-medium text-foreground">{{ model.label }}</span>
+                      <span class="mt-1 block text-[12px] leading-relaxed text-muted-foreground">
+                        {{ t(model.descKey) }}
+                      </span>
+                      <div
                         v-if="modelTasks[model.id].status === 'downloading'"
-                        class="size-3.5 animate-spin"
-                      />
-                      <RefreshCw v-else-if="modelTasks[model.id].cached" class="size-3.5" />
-                      <Download v-else class="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
-                      :disabled="
-                        !modelTasks[model.id].cached || modelTasks[model.id].status === 'downloading'
-                      "
-                      :title="t('modelDelete', { label: model.label })"
-                      :aria-label="t('modelDelete', { label: model.label })"
-                      @click.stop="handleDeleteModel(model)"
-                    >
-                      <Trash class="size-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      class="inline-flex size-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
-                      :class="
-                        model.id === defaultModelId
-                          ? 'text-primary'
-                          : 'text-muted-foreground hover:text-foreground'
-                      "
-                      :aria-pressed="model.id === defaultModelId"
-                      :aria-label="t('setDefaultModel', { label: model.label })"
-                      :title="t('setDefaultModel', { label: model.label })"
-                      @click.stop="handleSetDefaultModel(model)"
-                    >
-                      <Pin class="size-3.5" :fill="model.id === defaultModelId ? 'currentColor' : 'none'" />
-                    </button>
-                  </div>
-                </li>
-              </ul>
+                        class="mt-2.5 space-y-1"
+                        role="progressbar"
+                        :aria-label="t('downloadProgressAria', { label: model.label })"
+                        aria-valuemin="0"
+                        aria-valuemax="100"
+                        :aria-valuenow="progressPercent(modelTasks[model.id])"
+                      >
+                        <div
+                          class="flex items-center justify-between gap-2 text-[12px] text-muted-foreground"
+                        >
+                          <span class="tabular">
+                            {{ formatBytes(modelTasks[model.id].loaded) }} /
+                            {{ formatBytes(modelTasks[model.id].total) }}
+                          </span>
+                          <span class="font-medium tabular text-foreground">
+                            {{ progressPercent(modelTasks[model.id]) }}%
+                          </span>
+                        </div>
+                        <div class="h-1.5 overflow-hidden rounded-full bg-muted">
+                          <div
+                            class="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
+                            :style="{
+                              width: `${Math.max(2, progressPercent(modelTasks[model.id]))}%`,
+                            }"
+                          />
+                        </div>
+                      </div>
+                      <p v-else class="mt-2 text-[12px] text-muted-foreground">
+                        {{
+                          formatBytes(
+                            modelTasks[model.id].cached ? modelTasks[model.id].bytes : model.expectedBytes,
+                          )
+                        }}
+                      </p>
+                    </div>
+                    <CircleCheck
+                      v-if="modelTasks[model.id].cached"
+                      class="size-4 shrink-0 text-success"
+                      aria-hidden="true"
+                    />
+                    <div class="flex shrink-0 items-center gap-0.5">
+                      <button
+                        type="button"
+                        class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                        :disabled="modelTasks[model.id].status === 'downloading'"
+                        :title="
+                          modelTasks[model.id].cached
+                            ? t('reloadFromSource')
+                            : t('modelDownload', { label: model.label })
+                        "
+                        :aria-label="
+                          modelTasks[model.id].cached
+                            ? t('reloadFromSource')
+                            : t('modelDownload', { label: model.label })
+                        "
+                        @click.stop="handleCardDownload(model)"
+                      >
+                        <LoaderCircle
+                          v-if="modelTasks[model.id].status === 'downloading'"
+                          class="size-3.5 animate-spin"
+                        />
+                        <RefreshCw v-else-if="modelTasks[model.id].cached" class="size-3.5" />
+                        <Download v-else class="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        class="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-40"
+                        :disabled="
+                          !modelTasks[model.id].cached || modelTasks[model.id].status === 'downloading'
+                        "
+                        :title="t('modelDelete', { label: model.label })"
+                        :aria-label="t('modelDelete', { label: model.label })"
+                        @click.stop="handleDeleteModel(model)"
+                      >
+                        <Trash class="size-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        class="inline-flex size-7 shrink-0 items-center justify-center rounded-md transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+                        :class="
+                          model.id === defaultModelId
+                            ? 'text-primary'
+                            : 'text-muted-foreground hover:text-foreground'
+                        "
+                        :aria-pressed="model.id === defaultModelId"
+                        :aria-label="t('setDefaultModel', { label: model.label })"
+                        :title="t('setDefaultModel', { label: model.label })"
+                        @click.stop="handleSetDefaultModel(model)"
+                      >
+                        <Pin class="size-3.5" :fill="model.id === defaultModelId ? 'currentColor' : 'none'" />
+                      </button>
+                    </div>
+                  </li>
+                </ul>
+              </section>
             </div>
 
             <div v-else-if="activeSection === 'performance'" class="space-y-6">

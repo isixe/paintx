@@ -45,9 +45,20 @@ export type ModelTensors =
   | { kind: 'image-mask-f32'; image: Float32Array; mask: Float32Array }
   | { kind: 'image-mask-u8'; image: Uint8Array; mask: Uint8Array };
 
-import { MODELS as MODEL_DATA } from '../config/models';
+import { MODEL_GROUPS as MODEL_DATA } from '../config/models';
 
-export const MODELS: ModelDescriptor[] = MODEL_DATA;
+/** A model family (e.g. LaMa, MI-GAN) shown as a section heading in pickers. */
+export interface ModelGroupDescriptor {
+  id: string;
+  /** Group heading; a brand name, intentionally not translated. */
+  label: string;
+  models: ModelDescriptor[];
+}
+
+export const MODEL_GROUPS: ModelGroupDescriptor[] = MODEL_DATA;
+
+/** Flat view over all grouped models, preserving group order. */
+export const MODELS: ModelDescriptor[] = MODEL_GROUPS.flatMap((group) => group.models);
 
 /** Initial selection when the user has not picked a model yet. */
 export const DEFAULT_MODEL_ID = MODELS.find((model) => model.id === 'migan-512')?.id ?? MODELS[0].id;

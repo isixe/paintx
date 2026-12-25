@@ -15,7 +15,7 @@ import Button from '@/components/ui/Button.vue';
 import Select from '@/components/ui/Select.vue';
 import Slider from '@/components/ui/Slider.vue';
 import Switch from '@/components/ui/Switch.vue';
-import { MODELS, getModelById } from '@/lib/config';
+import { MODELS, MODEL_GROUPS, getModelById } from '@/lib/config';
 import { formatBytes } from '@/lib/image';
 import { inspectCachedModel } from '@/lib/model';
 import type { ModelStatus, OutputFormat } from '@/lib/types';
@@ -86,12 +86,17 @@ watch(
   },
 );
 
+const modelGroupLabels = new Map(
+  MODEL_GROUPS.flatMap((group) => group.models.map((model) => [model.id, group.label] as const)),
+);
+
 const modelOptions = computed(() =>
   MODELS.map((model) => ({
     value: model.id,
     label: model.label,
     description: `${t(model.descKey)} · ${formatBytes(model.expectedBytes)}`,
     done: cachedModelIds.value.has(model.id),
+    group: modelGroupLabels.get(model.id),
   })),
 );
 
