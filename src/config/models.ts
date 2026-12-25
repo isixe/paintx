@@ -15,7 +15,7 @@ export const MODELS: ModelDescriptor[] = [
     input: 'image-mask-u8',
     descKey: 'modelDescMigan',
     sources: 'https://huggingface.co/andraniksargsyan/migan/resolve/main/migan.onnx',
-    mirrors: ['https://hf-mirror.com/andraniksargsyan/migan/resolve/main/migan.onnx'],
+    mirrors: ['https://www.modelscope.cn/models/Rokaa111/migan/resolve/master/migan.onnx'],
   },
   {
     id: 'lama-512-int8',
@@ -50,7 +50,7 @@ export const MODELS: ModelDescriptor[] = [
     input: 'image-mask-f32',
     descKey: 'modelDescLamaDynamic',
     sources: 'https://huggingface.co/AUXOUT-TEAM/agit-lama-inpainting/resolve/main/lama_fp16w.onnx',
-    mirrors: ['https://hf-mirror.com/AUXOUT-TEAM/agit-lama-inpainting/resolve/main/lama_fp16w.onnx'],
+    mirrors: ['https://www.modelscope.cn/models/Rokaa111/lama-dynamic/resolve/master/lama_fp16w.onnx'],
   },
   {
     id: 'deepfillv2-512',
