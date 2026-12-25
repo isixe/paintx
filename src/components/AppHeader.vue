@@ -8,14 +8,17 @@ import { theme, toggleTheme } from '@/lib/theme';
 interface Props {
   /** Whether the brand block links back to the editor home page. */
   linkBrand?: boolean;
+  /** Renders without its own background so the page background shows through. */
+  transparent?: boolean;
 }
 
-withDefaults(defineProps<Props>(), { linkBrand: true });
+withDefaults(defineProps<Props>(), { linkBrand: true, transparent: false });
 </script>
 
 <template>
   <header
-    class="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 bg-background/80 px-3 backdrop-blur-xl sm:px-4"
+    class="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 px-3 sm:px-4"
+    :class="transparent ? '' : 'bg-background/80 backdrop-blur-xl'"
   >
     <component
       :is="linkBrand ? 'a' : 'div'"

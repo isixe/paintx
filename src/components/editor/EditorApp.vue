@@ -182,6 +182,7 @@ type ModelLoader = (
 ) => Promise<{ buffer: ArrayBuffer; source: string; cached: boolean }>;
 
 const acceptAttr = ACCEPTED_IMAGE_TYPES.join(',');
+const bgUrl = `${import.meta.env.BASE_URL}images/page/bg.jpg`;
 
 function showToast(message: string, kind: 'info' | 'success' | 'error' = 'info') {
   toast.value = { message, kind };
@@ -1084,7 +1085,8 @@ onBeforeUnmount(() => {
 <template>
   <div
     ref="rootRef"
-    class="relative flex h-dvh flex-col overflow-hidden bg-background text-foreground"
+    class="relative flex h-dvh flex-col overflow-hidden bg-background bg-cover bg-center text-foreground"
+    :style="source ? undefined : { backgroundImage: `url('${bgUrl}')` }"
     @dragenter="onDragEnter"
     @dragover="onDragOver"
     @dragleave="onDragLeave"
@@ -1099,7 +1101,7 @@ onBeforeUnmount(() => {
       @change="onFileInputChange"
     />
 
-    <AppHeader :link-brand="false">
+    <AppHeader :link-brand="false" :transparent="!source">
       <template #actions>
         <a
           href="/settings"
@@ -1145,7 +1147,7 @@ onBeforeUnmount(() => {
 
       <main
         class="relative min-h-0 min-w-0 overflow-hidden lg:flex-1"
-        :class="source ? 'h-[52dvh] shrink-0 lg:h-auto' : 'flex-1'"
+        :class="source ? 'h-[52dvh] shrink-0 bg-background lg:h-auto' : 'flex-1'"
       >
         <CanvasStage
           v-if="source && displayImage"
@@ -1567,7 +1569,8 @@ onBeforeUnmount(() => {
     </div>
 
     <footer
-      class="relative z-10 flex h-8 shrink-0 items-center justify-between gap-3 border-t border-border/70 bg-background/70 px-3 text-[11px] text-muted-foreground sm:px-4"
+      class="relative z-10 flex h-8 shrink-0 items-center justify-between gap-3 px-3 text-[11px] text-muted-foreground sm:px-4"
+      :class="source ? 'bg-background/70' : ''"
     >
       <div class="flex min-w-0 items-center gap-3">
         <template v-if="source">

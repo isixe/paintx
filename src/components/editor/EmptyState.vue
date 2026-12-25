@@ -3,18 +3,11 @@ import { t } from '@/lib/i18n';
 import { Cpu, ShieldCheck, Sparkles, CloudUpload } from '@lucide/vue';
 
 const emit = defineEmits<{ pick: [] }>();
-
-const bgUrl = `${import.meta.env.BASE_URL}images/page/bg.jpg`;
-const bgStyle = { backgroundImage: `url('${bgUrl}')` };
 </script>
 
 <template>
-  <div
-    class="relative flex h-full w-full items-center justify-center overflow-y-auto bg-cover bg-center p-6"
-    :style="bgStyle"
-  >
-    <div class="absolute inset-0 bg-background/60 backdrop-blur-[2px]" aria-hidden="true"></div>
-    <div class="relative w-full max-w-xl space-y-8 text-center">
+  <div class="relative flex h-full w-full items-center justify-center overflow-y-auto p-6">
+    <div class="w-full max-w-xl space-y-8 text-center">
       <div class="space-y-3">
         <div class="space-y-1.5">
           <h1 class="text-2xl font-semibold tracking-tight text-balance sm:text-3xl">
