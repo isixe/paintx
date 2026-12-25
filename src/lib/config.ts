@@ -19,12 +19,7 @@ export type ModelInputKind = 'lama-packed' | 'image-mask-f32' | 'image-mask-u8';
 
 /** i18n message keys allowed as a model description. */
 export type ModelDescKey =
-  | 'modelDescLamaInt8'
-  | 'modelDescLamaFp16'
-  | 'modelDescLamaDynamic'
-  | 'modelDescDeepfill'
-  | 'modelDescMigan'
-  | 'modelDescHayai';
+  'modelDescLamaInt8' | 'modelDescLamaFp16' | 'modelDescLamaDynamic' | 'modelDescDeepfill' | 'modelDescMigan';
 
 export interface ModelDescriptor {
   id: string;

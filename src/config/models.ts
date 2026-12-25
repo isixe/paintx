@@ -67,20 +67,4 @@ export const MODELS: ModelDescriptor[] = [
       'https://www.modelscope.cn/models/Rokaa111/deepfillv2/resolve/master/deepfillv2_places2_512.onnx',
     ],
   },
-  {
-    id: 'hayai-nano-512',
-    label: 'Hayai Nano 512',
-    name: 'hayai_inpaint_nano_512.onnx',
-    inputSize: 512,
-    expectedBytes: 9_198_267,
-    // Manga text inpainting: intact f32 RGB in [0,1] plus a mask channel
-    // (1 = repaint); output comes back in [0, 1].
-    input: 'image-mask-f32',
-    descKey: 'modelDescHayai',
-    sources:
-      'https://huggingface.co/JustANormalTinkerer/hayai-inpaint-nano/resolve/main/hayai_inpaint_nano_512.onnx',
-    mirrors: [
-      'https://hf-mirror.com/JustANormalTinkerer/hayai-inpaint-nano/resolve/main/hayai_inpaint_nano_512.onnx',
-    ],
-  },
 ];
