@@ -28,6 +28,19 @@ export const MODELS: ModelDescriptor[] = [
     mirrors: ['https://www.modelscope.cn/models/Rokaa111/lama/resolve/master/lama_512_fp16.onnx'],
   },
   {
+    id: 'lama-dynamic-512',
+    label: 'LaMa Dynamic · FP16',
+    name: 'lama_fp16w.onnx',
+    inputSize: 512,
+    expectedBytes: 102_527_873,
+    // Dynamic-shape LaMa export: intact f32 RGB in [0,1] plus a mask channel
+    // (1 = repaint); the output comes back in [0, 255].
+    input: 'image-mask-f32',
+    descKey: 'modelDescLamaDynamic',
+    sources: 'https://huggingface.co/AUXOUT-TEAM/agit-lama-inpainting/resolve/main/lama_fp16w.onnx',
+    mirrors: ['https://hf-mirror.com/AUXOUT-TEAM/agit-lama-inpainting/resolve/main/lama_fp16w.onnx'],
+  },
+  {
     id: 'migan-512',
     label: 'MI-GAN 512',
     name: 'migan.onnx',
