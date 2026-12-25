@@ -504,7 +504,7 @@ onBeforeUnmount(() => {
                 :aria-current="activeSection === section.id ? 'page' : undefined"
                 :class="
                   cn(
-                    'group flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[15px] transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none lg:w-full lg:gap-3',
+                    'group flex shrink-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-[13px] transition focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none lg:w-full lg:gap-3 lg:text-[14px]',
                     activeSection === section.id
                       ? 'bg-primary/10 text-foreground ring-1 ring-primary/25'
                       : 'text-muted-foreground hover:bg-accent hover:text-foreground',
@@ -521,7 +521,7 @@ onBeforeUnmount(() => {
                       : 'text-muted-foreground group-hover:text-foreground'
                   "
                 />
-                <span class="text-[15px] font-medium whitespace-nowrap lg:hidden">{{ section.label }}</span>
+                <span class="text-[13px] font-medium whitespace-nowrap lg:hidden">{{ section.label }}</span>
                 <span class="hidden min-w-0 flex-col lg:flex">
                   <span class="font-medium">{{ section.label }}</span>
                   <span class="truncate text-[12px] text-muted-foreground">{{ section.description }}</span>

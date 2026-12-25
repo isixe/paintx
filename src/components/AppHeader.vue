@@ -17,7 +17,7 @@ withDefaults(defineProps<Props>(), { linkBrand: true, transparent: false });
 
 <template>
   <header
-    class="relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 px-3 sm:px-4"
+    class="relative z-20 flex h-14 shrink-0 items-center justify-between gap-2 px-3 sm:gap-3 sm:px-4"
     :class="transparent ? '' : 'bg-background/80 backdrop-blur-xl'"
   >
     <component
@@ -26,7 +26,7 @@ withDefaults(defineProps<Props>(), { linkBrand: true, transparent: false });
       class="flex min-w-0 items-center gap-2.5 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
       :aria-label="linkBrand ? t('ariaBackEditor') : undefined"
     >
-      <img src="/favicon.ico" alt="" class="size-12 shrink-0" />
+      <img src="/favicon.ico" alt="" class="size-10 shrink-0 sm:size-12" />
       <div class="min-w-0 leading-tight">
         <div class="flex items-center gap-1.5">
           <span class="truncate text-[15px] font-semibold tracking-tight">PaintX</span>
@@ -37,7 +37,7 @@ withDefaults(defineProps<Props>(), { linkBrand: true, transparent: false });
       </div>
     </component>
 
-    <div class="flex shrink-0 items-center gap-2">
+    <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
       <button
         type="button"
         class="inline-flex size-8 items-center justify-center rounded-full border border-border bg-card/60 text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"

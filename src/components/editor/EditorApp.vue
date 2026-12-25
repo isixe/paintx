@@ -1118,18 +1118,18 @@ onBeforeUnmount(() => {
       <template #actions>
         <a
           href="/settings"
-          class="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-card/60 px-3 text-[12px] transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+          class="relative inline-flex size-8 items-center justify-center gap-2 rounded-full border border-border bg-card/60 text-[12px] transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:w-auto sm:px-3"
           :title="t('settingsLinkTitle', { status: modelBadge.text })"
           :aria-label="t('openSettings')"
         >
-          <span :class="cn('size-1.5 rounded-full', modelBadge.dot)" />
+          <span :class="cn('absolute top-1 right-1 size-1.5 rounded-full sm:static', modelBadge.dot)" />
           <span :class="cn('hidden sm:inline', modelBadge.tone)">{{ modelBadge.text }}</span>
           <Settings2 class="size-3.5 text-muted-foreground" />
         </a>
 
         <a
           href="/download"
-          class="inline-flex h-8 items-center gap-2 rounded-full border border-border bg-card/60 px-3 text-[12px] transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+          class="inline-flex size-8 items-center justify-center gap-2 rounded-full border border-border bg-card/60 text-[12px] transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:w-auto sm:px-3"
           :title="t('downloadDesktop')"
           :aria-label="t('downloadDesktop')"
         >
