@@ -6,6 +6,18 @@ import type { ModelDescriptor } from '../lib/config';
 
 export const MODELS: ModelDescriptor[] = [
   {
+    id: 'migan-512',
+    label: 'MI-GAN 512',
+    name: 'migan.onnx',
+    inputSize: 512,
+    expectedBytes: 29_546_882,
+    // MI-GAN takes raw uint8 RGB plus an INVERTED mask (255 = keep, 0 = repaint).
+    input: 'image-mask-u8',
+    descKey: 'modelDescMigan',
+    sources: 'https://huggingface.co/andraniksargsyan/migan/resolve/main/migan.onnx',
+    mirrors: ['https://hf-mirror.com/andraniksargsyan/migan/resolve/main/migan.onnx'],
+  },
+  {
     id: 'lama-512-int8',
     label: 'LaMa 512 · INT8',
     name: 'lama_512_int8.onnx',
@@ -41,16 +53,17 @@ export const MODELS: ModelDescriptor[] = [
     mirrors: ['https://hf-mirror.com/AUXOUT-TEAM/agit-lama-inpainting/resolve/main/lama_fp16w.onnx'],
   },
   {
-    id: 'migan-512',
-    label: 'MI-GAN 512',
-    name: 'migan.onnx',
+    id: 'deepfillv2-512',
+    label: 'DeepFill v2 512',
+    name: 'deepfillv2_places2_512.onnx',
     inputSize: 512,
-    expectedBytes: 29_546_882,
-    // MI-GAN takes raw uint8 RGB plus an INVERTED mask (255 = keep, 0 = repaint).
-    input: 'image-mask-u8',
-    descKey: 'modelDescMigan',
-    sources: 'https://huggingface.co/andraniksargsyan/migan/resolve/main/migan.onnx',
-    mirrors: ['https://hf-mirror.com/andraniksargsyan/migan/resolve/main/migan.onnx'],
+    expectedBytes: 17_348_318,
+    // Gated-convolution inpainting (Places2): intact f32 RGB in [0,1] plus a
+    // mask channel (1 = repaint); output is composited in [0, 1].
+    input: 'image-mask-f32',
+    descKey: 'modelDescDeepfill',
+    sources: 'https://huggingface.co/Libroka/deepfillv2/resolve/main/deepfillv2_places2_512.onnx',
+    mirrors: ['https://hf-mirror.com/Libroka/deepfillv2/resolve/main/deepfillv2_places2_512.onnx'],
   },
   {
     id: 'hayai-nano-512',
