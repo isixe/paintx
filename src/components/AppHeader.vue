@@ -38,6 +38,8 @@ withDefaults(defineProps<Props>(), { linkBrand: true, transparent: false });
     </component>
 
     <div class="flex shrink-0 items-center gap-1.5 sm:gap-2">
+      <slot name="leading" />
+
       <button
         type="button"
         class="inline-flex size-8 items-center justify-center rounded-full border border-border bg-card/60 text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"

@@ -156,15 +156,15 @@ onBeforeUnmount(() => {
 <template>
   <div class="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
     <AppHeader>
-      <template #actions>
+      <template #leading>
         <a
           href="/"
-          :class="cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'gap-1.5 text-[12px]')"
+          class="inline-flex size-8 items-center justify-center gap-1.5 rounded-full border border-border bg-card/60 text-[12px] text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:w-auto sm:px-3"
+          :title="t('backToEditor')"
           :aria-label="t('backToEditor')"
         >
           <ArrowLeft class="size-4" />
           <span class="hidden sm:inline">{{ t('backToEditor') }}</span>
-          <span class="sm:hidden">{{ t('back') }}</span>
         </a>
       </template>
     </AppHeader>
