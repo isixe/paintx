@@ -33,6 +33,8 @@ const props = defineProps<{
   placeholder?: string;
   disabled?: boolean;
   class?: string;
+  /** Extra classes for the dropdown panel; when set, the panel width is fully caller-controlled. */
+  contentClass?: string;
 }>();
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
@@ -93,7 +95,8 @@ const selectedLabel = computed(
       <SelectContent
         position="popper"
         :side-offset="4"
-        class="z-[80] max-h-72 min-w-[var(--reka-select-trigger-width)] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95"
+        class="z-[80] max-h-72 overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95"
+        :class="props.contentClass ?? 'min-w-[var(--reka-select-trigger-width)]'"
       >
         <SelectViewport class="p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <template v-for="(section, sectionIndex) in groupedOptions" :key="section.label ?? '__ungrouped'">
