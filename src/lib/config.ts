@@ -48,7 +48,8 @@ import { MODELS as MODEL_DATA } from '../config/models';
 
 export const MODELS: ModelDescriptor[] = MODEL_DATA;
 
-export const DEFAULT_MODEL_ID = MODELS[0].id;
+/** Initial selection when the user has not picked a model yet. */
+export const DEFAULT_MODEL_ID = MODELS.find((model) => model.id === 'migan-512')?.id ?? MODELS[0].id;
 export const MODEL_ID_STORAGE_KEY = 'paintx.model';
 export const DEFAULT_MODEL_ID_STORAGE_KEY = 'paintx.default-model';
 
