@@ -71,7 +71,7 @@ jobs:
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          name: PaintX ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
           body_path: release-notes.md
           fail_on_unmatched_files: true
           files: release-artifacts/PaintX-*
@@ -81,5 +81,5 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release edit "${{ github.ref_name }}" \
-            --title "PaintX ${{ github.ref_name }}" \
+            --title "${{ github.ref_name }}" \
             --notes-file release-notes.md

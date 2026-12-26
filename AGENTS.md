@@ -110,7 +110,7 @@ npm run electron:build    # Build Windows portable / NSIS package
 
 - Trigger: push a tag matching `v*`
 - Matrix builds: Windows portable exe + NSIS installer, Linux AppImage/deb, macOS dmg (Intel / Apple Silicon)
-- Publishes GitHub release titled `PaintX vX.Y.Z` with version-specific notes generated from `CHANGELOG.md` by `scripts/release-notes.mjs` (fails if the matching section is missing), plus `PaintX-*` desktop artifacts; a final `gh release edit` step guarantees the notes are applied to an existing release record
+- Publishes GitHub release titled with the plain tag name (`vX.Y.Z`, no product prefix) with bilingual notes generated from `CHANGELOG.md` by `scripts/release-notes.mjs` (each version section holds `### 中文` and `### English` subsections; the script fails if the section or both subsections are missing), plus `PaintX-*` desktop artifacts; a final `gh release edit` step guarantees the notes are applied to an existing release record
 - Before tagging, ensure the tag’s commit contains the matching `CHANGELOG.md` section; the release workflow fails when the section is missing
 
 ## NOTES
