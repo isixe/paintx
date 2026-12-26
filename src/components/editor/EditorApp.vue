@@ -1112,13 +1112,6 @@ const modelBadge = computed(() => {
   return { text: t('modelBadgeIdle'), dot: 'bg-muted-foreground/50', tone: 'text-muted-foreground' };
 });
 
-const gpuStatusText = computed(() => {
-  if (modelStatus.state !== 'ready') return null;
-  return provider.value === 'webgpu'
-    ? t('sideGpuActiveWebgpu')
-    : t('sideGpuActiveCpu', { count: threadCount.value });
-});
-
 onMounted(() => {
   initTheme();
   initLocale();
@@ -1588,7 +1581,6 @@ onBeforeUnmount(() => {
           :model-progress="modelProgressRatio"
           :model-progress-label="modelProgress.label"
           :gpu-enabled="gpuAcceleration"
-          :gpu-status="gpuStatusText"
           :busy="anyProcessing"
           :batch-count="items.length"
           :batch-running="batchRunning"
@@ -1623,7 +1615,6 @@ onBeforeUnmount(() => {
           :model-progress="modelProgressRatio"
           :model-progress-label="modelProgress.label"
           :gpu-enabled="gpuAcceleration"
-          :gpu-status="gpuStatusText"
           :busy="anyProcessing"
           :batch-count="items.length"
           :batch-running="batchRunning"

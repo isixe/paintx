@@ -32,7 +32,6 @@ const props = defineProps<{
   modelProgress: number;
   modelProgressLabel: string;
   gpuEnabled: boolean;
-  gpuStatus: string | null;
   busy: boolean;
   batchCount: number;
   batchRunning: boolean;
@@ -122,8 +121,7 @@ const hint = computed(() => {
   }
   if (props.modelState === 'error') return t('hintError');
   if (props.processing) return t('hintProcessing');
-  if (!props.hasMask) return '';
-  return t('hintReady');
+  return '';
 });
 
 function onFormatChange(value: string) {
@@ -260,7 +258,6 @@ function onFormatChange(value: string) {
             @update:model-value="emit('toggleGpu', $event)"
           />
         </div>
-        <p v-if="props.gpuStatus" class="text-[11px] text-muted-foreground">{{ props.gpuStatus }}</p>
       </section>
 
       <section class="space-y-4">
