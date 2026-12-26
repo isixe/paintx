@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { refAutoReset, useEventListener } from '@vueuse/core';
 import {
   Check,
   ChevronDown,
@@ -81,6 +82,7 @@ const props = defineProps<Props>();
 const rootRef = ref<HTMLDivElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const canvasStage = ref<InstanceType<typeof CanvasStage> | null>(null);
+const switcherEl = ref<HTMLDivElement | null>(null);
 
 const items = ref<BatchItem[]>([]);
 const activeIndex = ref(0);
@@ -159,9 +161,8 @@ const anyProcessing = computed(
 const dragActive = ref(false);
 const loadingImage = ref(false);
 
-const toast = ref<{ message: string; kind: 'info' | 'success' | 'error' } | null>(null);
+const toast = refAutoReset<{ message: string; kind: 'info' | 'success' | 'error' } | null>(null, 4200);
 const errorLog = ref<string | null>(null);
-let toastTimer = 0;
 let modelPromise: Promise<void> | null = null;
 let modelAbort: AbortController | null = null;
 let modelToken = 0;
@@ -187,10 +188,6 @@ const bgDecorationUrl = `${import.meta.env.BASE_URL}images/page/bg_decoration.pn
 
 function showToast(message: string, kind: 'info' | 'success' | 'error' = 'info') {
   toast.value = { message, kind };
-  window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => {
-    toast.value = null;
-  }, 4200);
 }
 
 function progressLabelFor(loaded: number, total: number): string {
@@ -651,6 +648,63 @@ function stepImage(delta: number) {
   void activateIndex((activeIndex.value + delta + count) % count);
 }
 
+// Desktop image switcher: translate vertical wheel input into horizontal
+// scrolling; dominant deltaX (trackpad) keeps the native behavior.
+function onSwitcherWheel(event: WheelEvent) {
+  const el = switcherEl.value;
+  if (!el || el.scrollWidth <= el.clientWidth) return;
+  if (Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+  event.preventDefault();
+  el.scrollLeft += event.deltaY;
+}
+
+// Press-and-drag anywhere on the strip pans it horizontally (mouse / pen only;
+// touch pans natively). A real drag suppresses the trailing click so tabs are
+// not activated and remove buttons are not hit by accident.
+let switcherDragging = false;
+let switcherDragMoved = false;
+let switcherDragStartX = 0;
+let switcherDragStartScroll = 0;
+
+function onSwitcherDragMove(event: PointerEvent) {
+  if (!switcherDragging) return;
+  const dx = event.clientX - switcherDragStartX;
+  if (!switcherDragMoved && Math.abs(dx) < 6) return;
+  switcherDragMoved = true;
+  const el = switcherEl.value;
+  if (el) el.scrollLeft = switcherDragStartScroll - dx;
+}
+
+function endSwitcherDrag() {
+  if (!switcherDragging) return;
+  switcherDragging = false;
+  if (switcherDragMoved) {
+    const suppress = (event: MouseEvent) => {
+      event.stopPropagation();
+      event.preventDefault();
+    };
+    switcherEl.value?.addEventListener('click', suppress, { capture: true, once: true });
+    // Drop the suppressor if no click follows (e.g. released outside the strip).
+    window.setTimeout(() => switcherEl.value?.removeEventListener('click', suppress, { capture: true }), 0);
+  }
+}
+
+function onSwitcherPointerDown(event: PointerEvent) {
+  if (event.pointerType === 'touch' || event.button !== 0) return;
+  const el = switcherEl.value;
+  if (!el || el.scrollWidth <= el.clientWidth) return;
+  switcherDragging = true;
+  switcherDragMoved = false;
+  switcherDragStartX = event.clientX;
+  switcherDragStartScroll = el.scrollLeft;
+}
+
+// Persistent window-level drag listeners; handlers self-guard via switcherDragging
+// and are disposed automatically with the component scope.
+useEventListener(window, 'pointermove', onSwitcherDragMove);
+useEventListener(window, 'pointerup', endSwitcherDrag);
+useEventListener(window, 'pointercancel', endSwitcherDrag);
+
 async function activateIndex(index: number) {
   if (switching.value) return;
   if (index === activeIndex.value || index < 0 || index >= items.value.length) return;
@@ -1062,18 +1116,15 @@ onMounted(() => {
   initGpuAcceleration();
   initBatchConcurrency();
   selectedModelId.value = initialModelId();
-  window.addEventListener('paste', onPaste);
-  window.addEventListener('dragover', preventWindowDrop);
-  window.addEventListener('drop', preventWindowDrop);
-  window.addEventListener('keydown', onKeyDown);
 });
 
+// Window-level paste/drop interception and editor shortcuts; disposed with the scope.
+useEventListener(window, 'paste', onPaste);
+useEventListener(window, 'dragover', preventWindowDrop);
+useEventListener(window, 'drop', preventWindowDrop);
+useEventListener(window, 'keydown', onKeyDown);
+
 onBeforeUnmount(() => {
-  window.removeEventListener('paste', onPaste);
-  window.removeEventListener('dragover', preventWindowDrop);
-  window.removeEventListener('drop', preventWindowDrop);
-  window.removeEventListener('keydown', onKeyDown);
-  window.clearTimeout(toastTimer);
   modelAbort?.abort();
   modelToken += 1;
   disposeExtraWorkers();
@@ -1453,9 +1504,12 @@ onBeforeUnmount(() => {
         class="flex shrink-0 justify-center px-3 py-2 lg:absolute lg:bottom-3 lg:left-[calc((100%-21.5rem)/2)] lg:z-30 lg:-translate-x-1/2 lg:p-0"
       >
         <div
-          class="flex max-w-full items-center gap-1.5 overflow-x-auto p-1.5 [scrollbar-width:none] lg:max-w-[min(36vw,22rem)] lg:rounded-xl lg:border lg:border-border/80 lg:bg-card/90 lg:shadow-xl lg:backdrop-blur-xl [&::-webkit-scrollbar]:hidden"
+          ref="switcherEl"
+          class="flex max-w-full select-none items-center gap-1.5 overflow-x-auto p-1.5 [scrollbar-width:none] lg:max-w-[min(36vw,22rem)] lg:rounded-xl lg:border lg:border-border/80 lg:bg-card/90 lg:shadow-xl lg:backdrop-blur-xl [&::-webkit-scrollbar]:hidden"
           role="tablist"
           :aria-label="t('imageList')"
+          @wheel="onSwitcherWheel"
+          @pointerdown="onSwitcherPointerDown"
         >
           <div v-for="(item, index) in items" :key="item.id" class="group relative shrink-0">
             <button

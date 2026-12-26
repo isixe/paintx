@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { t } from '@/lib/i18n';
-import { ref, watch } from 'vue';
+import { watch } from 'vue';
+import { refAutoReset } from '@vueuse/core';
 import { Check, CircleExclamationPoint, Copy, X } from '@lucide/vue';
 
 const props = defineProps<{
@@ -11,7 +12,7 @@ const emit = defineEmits<{
   close: [];
 }>();
 
-const copied = ref(false);
+const copied = refAutoReset(false, 1800);
 
 watch(
   () => props.log,
@@ -25,9 +26,6 @@ async function copyLog() {
   try {
     await navigator.clipboard.writeText(props.log);
     copied.value = true;
-    window.setTimeout(() => {
-      copied.value = false;
-    }, 1800);
   } catch (error) {
     console.warn(t('warnCopyLog'), error);
   }

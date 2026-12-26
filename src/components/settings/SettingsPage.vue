@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { refAutoReset } from '@vueuse/core';
 import {
   ArrowLeft,
   Check,
@@ -177,18 +178,13 @@ const totalCachedBytes = computed(() =>
 const cacheBytes = computed(() => formatBytes(totalCachedBytes.value));
 const anyDownloading = computed(() => MODELS.some((model) => modelTasks[model.id].status === 'downloading'));
 
-const toast = ref<{ message: string; kind: 'info' | 'success' | 'error' } | null>(null);
+const toast = refAutoReset<{ message: string; kind: 'info' | 'success' | 'error' } | null>(null, 4200);
 const errorLog = ref<string | null>(null);
-let toastTimer = 0;
 
 const downloadControllers = new Map<string, AbortController>();
 
 function showToast(message: string, kind: 'info' | 'success' | 'error' = 'info') {
   toast.value = { message, kind };
-  window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => {
-    toast.value = null;
-  }, 4200);
 }
 
 async function refreshCacheInfo() {
@@ -445,7 +441,6 @@ onMounted(async () => {
 });
 
 onBeforeUnmount(() => {
-  window.clearTimeout(toastTimer);
   for (const controller of downloadControllers.values()) controller.abort();
   downloadControllers.clear();
 });

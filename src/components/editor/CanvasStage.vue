@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { useEventListener, useResizeObserver } from '@vueuse/core';
 import Slider from '@/components/ui/Slider.vue';
 import { t } from '@/lib/i18n';
 import { hasMaskContent } from '@/lib/mask';
@@ -59,8 +60,6 @@ let strokeDirty = false;
 let restoreToken = 0;
 let longPressTimer = 0;
 let longPressPoint: { x: number; y: number } | null = null;
-
-let resizeObserver: ResizeObserver | null = null;
 
 const wrapperClass = computed(() => [
   'checkerboard relative h-full w-full touch-none overflow-hidden select-none',
@@ -772,20 +771,13 @@ watch(
   },
 );
 
+// Reactive viewport resizing, wheel zoom and keyboard shortcuts; disposed with the scope.
+useResizeObserver(containerRef, () => scheduleRender());
+useEventListener(containerRef, 'wheel', onWheel, { passive: false });
+useEventListener(window, 'keydown', onKeyDown);
+
 onMounted(() => {
-  const canvas = canvasRef.value;
-  const container = containerRef.value;
-  ctx = canvas?.getContext('2d') ?? null;
-
-  if (container) {
-    container.addEventListener('wheel', onWheel, { passive: false });
-    resizeObserver = new ResizeObserver(() => {
-      scheduleRender();
-    });
-    resizeObserver.observe(container);
-  }
-  window.addEventListener('keydown', onKeyDown);
-
+  ctx = canvasRef.value?.getContext('2d') ?? null;
   if (props.image) setupMask(props.image);
   scheduleRender();
 });
@@ -793,10 +785,6 @@ onMounted(() => {
 onBeforeUnmount(() => {
   if (rafId) cancelAnimationFrame(rafId);
   clearLongPress();
-  const container = containerRef.value;
-  container?.removeEventListener('wheel', onWheel);
-  resizeObserver?.disconnect();
-  window.removeEventListener('keydown', onKeyDown);
 });
 
 defineExpose({

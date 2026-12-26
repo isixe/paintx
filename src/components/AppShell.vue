@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { ref, watch } from 'vue';
+import { useEventListener } from '@vueuse/core';
 import DownloadPage from '@/components/download/DownloadPage.vue';
 import EditorApp from '@/components/editor/EditorApp.vue';
 import SettingsPage from '@/components/settings/SettingsPage.vue';
@@ -29,12 +30,9 @@ function syncView() {
   view.value = viewFromLocation();
 }
 
-document.addEventListener('astro:before-swap', syncView);
-document.addEventListener('astro:after-swap', syncView);
-onBeforeUnmount(() => {
-  document.removeEventListener('astro:before-swap', syncView);
-  document.removeEventListener('astro:after-swap', syncView);
-});
+// Astro view-transition hooks; disposed automatically when the island is removed.
+useEventListener(document, 'astro:before-swap', syncView);
+useEventListener(document, 'astro:after-swap', syncView);
 </script>
 
 <template>
