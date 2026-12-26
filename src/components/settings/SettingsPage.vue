@@ -41,7 +41,7 @@ import {
   maxBatchConcurrency,
   setBatchConcurrency,
 } from '@/lib/concurrency';
-import { MODELS, MODEL_GROUPS, getModelById, type ModelDescriptor } from '@/lib/config';
+import { MODELS, MODEL_GROUPS, type ModelDescriptor } from '@/lib/config';
 import { cn } from '@/lib/cn';
 import { errorMessage, formatErrorLog } from '@/lib/error-log';
 import { formatBytes } from '@/lib/image';
@@ -157,8 +157,6 @@ const modelTasks = reactive<Record<string, ModelTask>>(
   Object.fromEntries(MODELS.map((model) => [model.id, createTask(model)])),
 );
 const selectedModelId = ref(initialModelId());
-const selectedModel = computed(() => getModelById(selectedModelId.value));
-const selectedTask = computed(() => modelTasks[selectedModel.value.id]);
 const defaultModelId = ref(readDefaultModelId());
 
 const cachedModels = computed(() => MODELS.filter((model) => modelTasks[model.id].cached));
@@ -282,16 +280,12 @@ function handleModelCardSelect(model: ModelDescriptor) {
   navigate('/');
 }
 
-async function handleDownloadModel(
-  model: ModelDescriptor,
-  options: { force?: boolean; notify?: boolean } = {},
-) {
-  const { force = false, notify = true } = options;
+async function handleDownloadModel(model: ModelDescriptor) {
   const task = modelTasks[model.id];
   if (task.status === 'downloading') return;
 
-  if (task.cached && !force) {
-    if (notify) showToast(t('toastAlreadyCached', { label: model.label }), 'info');
+  if (task.cached) {
+    showToast(t('toastAlreadyCached', { label: model.label }), 'info');
     return;
   }
 
@@ -304,17 +298,6 @@ async function handleDownloadModel(
   task.error = null;
   task.source = null;
   errorLog.value = null;
-
-  if (force) {
-    try {
-      await clearCachedModel(model);
-    } catch (error) {
-      console.warn(t('warnClearOldCache'), error);
-    }
-    if (downloadControllers.get(model.id) !== controller) return;
-    task.cached = false;
-    task.bytes = 0;
-  }
 
   try {
     const result = await loadModelBuffer({
@@ -336,15 +319,13 @@ async function handleDownloadModel(
       task.cached = true;
       task.status = 'done';
       task.error = null;
-      if (notify) {
-        showToast(
-          t('toastModelDownloaded', {
-            label: model.label,
-            size: formatBytes(result.buffer.byteLength),
-          }),
-          'success',
-        );
-      }
+      showToast(
+        t('toastModelDownloaded', {
+          label: model.label,
+          size: formatBytes(result.buffer.byteLength),
+        }),
+        'success',
+      );
     } else {
       task.status = 'error';
       task.cached = false;
@@ -352,7 +333,7 @@ async function handleDownloadModel(
       task.loaded = 0;
       task.total = model.expectedBytes;
       task.error = t('errCacheWriteFailed');
-      if (notify) showToast(t('toastCacheWriteFailed', { label: model.label }), 'error');
+      showToast(t('toastCacheWriteFailed', { label: model.label }), 'error');
     }
   } catch (error) {
     if (downloadControllers.get(model.id) !== controller) return;
@@ -365,7 +346,7 @@ async function handleDownloadModel(
     task.status = 'error';
     task.error = errorMessage(error);
     errorLog.value = formatErrorLog(error, t('errDownloadModel', { label: model.label }));
-    if (notify) showToast(t('toastModelDownloadFailed', { error: task.error }), 'error');
+    showToast(t('toastModelDownloadFailed', { error: task.error }), 'error');
   } finally {
     if (downloadControllers.get(model.id) === controller) {
       downloadControllers.delete(model.id);
@@ -376,7 +357,11 @@ async function handleDownloadModel(
 function handleCardDownload(model: ModelDescriptor) {
   const task = modelTasks[model.id];
   if (task.status === 'downloading') return;
-  void handleDownloadModel(model, { force: task.cached });
+  if (task.cached) {
+    void refreshCacheInfo();
+    return;
+  }
+  void handleDownloadModel(model);
 }
 
 async function handleDeleteModel(model: ModelDescriptor) {
@@ -389,10 +374,6 @@ async function handleDeleteModel(model: ModelDescriptor) {
   } catch (error) {
     errorLog.value = formatErrorLog(error, t('errClearCacheFor', { label: model.label }));
   }
-}
-
-async function handleReloadModel() {
-  await handleDownloadModel(selectedModel.value, { force: true });
 }
 
 async function handleClearCache() {
@@ -434,9 +415,6 @@ onMounted(async () => {
   initBatchConcurrency();
   if (isDesktopApp()) initCheckUpdatesOnStartup();
   await refreshCacheInfo();
-  if (!selectedTask.value.cached) {
-    void handleDownloadModel(selectedModel.value, { notify: false });
-  }
 });
 
 onBeforeUnmount(() => {
@@ -622,12 +600,12 @@ onBeforeUnmount(() => {
                         :disabled="modelTasks[model.id].status === 'downloading'"
                         :title="
                           modelTasks[model.id].cached
-                            ? t('reloadFromSource')
+                            ? t('reload')
                             : t('modelDownload', { label: model.label })
                         "
                         :aria-label="
                           modelTasks[model.id].cached
-                            ? t('reloadFromSource')
+                            ? t('reload')
                             : t('modelDownload', { label: model.label })
                         "
                         @click.stop="handleCardDownload(model)"
@@ -804,16 +782,9 @@ onBeforeUnmount(() => {
                     <Trash class="size-3.5" />
                     {{ t('clearModelCache') }}
                   </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    :disabled="selectedTask.status === 'downloading'"
-                    @click="handleReloadModel"
-                  >
-                    <RefreshCw
-                      :class="cn('size-3.5', selectedTask.status === 'downloading' && 'animate-spin')"
-                    />
-                    {{ t('reloadFromSource') }}
+                  <Button variant="outline" size="sm" :disabled="anyDownloading" @click="refreshCacheInfo">
+                    <RefreshCw class="size-3.5" />
+                    {{ t('reload') }}
                   </Button>
                 </div>
 

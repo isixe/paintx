@@ -197,7 +197,6 @@ const zh = {
   warnReadCacheInfo: '无法读取模型缓存信息',
   toastDefaultModelSet: '已将 {label} 设为默认模型',
   toastAlreadyCached: '{label} 已缓存，无需重复下载',
-  warnClearOldCache: '无法清除旧模型缓存',
   warnOpenModelDb: '无法打开模型数据库',
   warnModelDbAccess: '模型数据库操作失败',
   toastModelDownloaded: '已下载 {label} · {size}',
@@ -227,7 +226,7 @@ const zh = {
   cacheDescription:
     '缓存保存在当前浏览器的 Cache Storage 中；刷新页面或下次打开编辑器时可直接复用，无需重复下载。',
   clearModelCache: '清除模型缓存',
-  reloadFromSource: '按当前来源重新加载',
+  reload: '重新加载',
   cacheSummary:
     '已缓存 {count} 个模型，共 {size}。清除后不会立刻卸载编辑器内存中的模型，下次打开或刷新时会重新获取。',
   cacheEmpty: '当前没有可清除的浏览器缓存。可在上方模型下载列表点击“下载”缓存模型。',
@@ -506,7 +505,6 @@ const en: Record<MessageKey, string> = {
   warnReadCacheInfo: 'Could not read model cache info',
   toastDefaultModelSet: 'Set {label} as the default model',
   toastAlreadyCached: '{label} is already cached, no need to download again',
-  warnClearOldCache: 'Could not clear the old model cache',
   warnOpenModelDb: 'Could not open the model database',
   warnModelDbAccess: 'Model database operation failed',
   toastModelDownloaded: 'Downloaded {label} · {size}',
@@ -535,7 +533,7 @@ const en: Record<MessageKey, string> = {
   cacheDescription:
     "Cache is stored in this browser's Cache Storage; reload or reopen the editor to reuse it without downloading again.",
   clearModelCache: 'Clear model cache',
-  reloadFromSource: 'Reload from current source',
+  reload: 'Reload',
   cacheSummary:
     '{count} models cached, {size} total. Clearing does not immediately unload the model from the editor; it will be fetched again on the next open or reload.',
   cacheEmpty: 'There is no browser cache to clear. Use the model download list above to cache models.',
