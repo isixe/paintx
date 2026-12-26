@@ -10,6 +10,7 @@ import {
 } from '@lucide/vue';
 import AppHeader from '@/components/AppHeader.vue';
 import { buttonVariants } from '@/components/ui/button-variants';
+import { getChangelogEntry, parseReleaseNoteBlocks } from '@/lib/changelog';
 import { cn } from '@/lib/cn';
 import { formatBytes } from '@/lib/image';
 import { initLocale, t, locale } from '@/lib/i18n';
@@ -27,7 +28,6 @@ interface GithubRelease {
   html_url: string;
   tag_name: string;
   name: string | null;
-  body: string | null;
   published_at: string | null;
   assets: GithubAsset[];
 }
@@ -83,45 +83,9 @@ const recommendedAsset = computed(() => {
   }
   return assets[0];
 });
-const releaseNotes = computed(() => release.value?.body?.trim() ?? '');
-
-function cleanInlineMarkdown(text: string): string {
-  return text
-    .replace(/\*\*(.+?)\*\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1');
-}
-
-interface ReleaseNoteBlock {
-  kind: 'heading' | 'bullet' | 'note' | 'text';
-  text: string;
-}
-
-const releaseNoteBlocks = computed<ReleaseNoteBlock[]>(() => {
-  if (!releaseNotes.value) return [];
-  const blocks: ReleaseNoteBlock[] = [];
-  for (const rawLine of releaseNotes.value.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line || line.startsWith('# ')) continue;
-    const heading = line.match(/^#{2,6}\s+(.*)$/);
-    if (heading) {
-      blocks.push({ kind: 'heading', text: cleanInlineMarkdown(heading[1]) });
-      continue;
-    }
-    const bullet = line.match(/^[-*+]\s+(.*)$/);
-    if (bullet) {
-      blocks.push({ kind: 'bullet', text: cleanInlineMarkdown(bullet[1]) });
-      continue;
-    }
-    const note = line.match(/^>\s?(.*)$/);
-    if (note) {
-      blocks.push({ kind: 'note', text: cleanInlineMarkdown(note[1]) });
-      continue;
-    }
-    blocks.push({ kind: 'text', text: cleanInlineMarkdown(line) });
-  }
-  return blocks;
-});
+const releaseNoteBlocks = computed(() =>
+  parseReleaseNoteBlocks(getChangelogEntry(release.value?.tag_name)?.notes[locale.value] ?? ''),
+);
 
 const publishedAt = computed(() => {
   if (!release.value?.published_at) return null;
