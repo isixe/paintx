@@ -65,8 +65,8 @@ if (!zhNotes && !enNotes) {
 }
 
 const blocks = [];
-if (zhNotes) blocks.push(['## 更新内容', '', zhNotes, ''].join('\n'));
 if (enNotes) blocks.push(["## What's New", '', enNotes, ''].join('\n'));
+if (zhNotes) blocks.push(['## 更新内容', '', zhNotes, ''].join('\n'));
 blocks.push(
   [
     '## 下载说明 / Download',

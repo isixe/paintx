@@ -1,5 +1,27 @@
 # 更新日志
 
+## v0.1.6
+
+### 中文
+
+- 修复切换模型后拖拽绘制蒙版有时断触、只画出一个点的问题
+- 优化模型缓存检查：切换模型时只读取缓存元数据，不再反序列化完整模型文件，避免主线程长时间卡顿
+- 设置页“重新加载”仅刷新本地模型缓存信息，不再自动下载未缓存模型或访问在线下载源
+- 缓存管理卡片移除“已缓存 N 个”标记
+- 缩小列表视图批量操作按钮文字
+- 网页版新增访问统计，桌面端不加载统计脚本
+- 更新日志新增英文内容，GitHub Release 自动生成中英双语发布说明
+
+### English
+
+- Fixed mask strokes sometimes breaking into a single dot while dragging after switching models
+- Optimized model cache inspection: switching models now reads lightweight cache metadata only instead of deserializing full model files, preventing long main-thread stalls
+- The Settings “Reload” action now only refreshes local model cache info and no longer downloads uncached models or contacts online sources
+- Removed the “cached N” badge from the cache management card
+- Reduced text size of batch action buttons in list view
+- Added analytics to the web app only; desktop builds do not load the tracker
+- Added English changelog entries and bilingual GitHub Release notes generation
+
 ## v0.1.5
 
 ### 中文
