@@ -28,7 +28,6 @@ import {
   Zap,
 } from '@lucide/vue';
 import AppHeader from '@/components/AppHeader.vue';
-import Badge from '@/components/ui/Badge.vue';
 import Button from '@/components/ui/Button.vue';
 import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
 import GithubIcon from '@/components/ui/GithubIcon.vue';
@@ -780,18 +779,9 @@ onBeforeUnmount(() => {
                       <Database class="size-5" />
                     </span>
                     <div class="min-w-0 space-y-1">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <h2 class="text-[15px] font-medium">
-                          {{ t('cacheHeading') }}
-                        </h2>
-                        <Badge :variant="cachedModels.length ? 'success' : 'outline'">
-                          {{
-                            cachedModels.length
-                              ? t('cacheBadgeCount', { count: cachedModels.length })
-                              : t('cacheBadgeEmpty')
-                          }}
-                        </Badge>
-                      </div>
+                      <h2 class="text-[15px] font-medium">
+                        {{ t('cacheHeading') }}
+                      </h2>
                       <p class="text-[12px] leading-relaxed text-muted-foreground">
                         {{ t('cacheDescription') }}
                       </p>

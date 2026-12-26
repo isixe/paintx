@@ -224,8 +224,6 @@ const zh = {
   downloadProgressAria: '{label} 下载进度',
 
   cacheHeading: '浏览器模型缓存',
-  cacheBadgeCount: '已缓存 {count} 个',
-  cacheBadgeEmpty: '未缓存',
   cacheDescription:
     '缓存保存在当前浏览器的 Cache Storage 中；刷新页面或下次打开编辑器时可直接复用，无需重复下载。',
   clearModelCache: '清除模型缓存',
@@ -534,8 +532,6 @@ const en: Record<MessageKey, string> = {
   modelDelete: 'Delete {label}',
   downloadProgressAria: '{label} download progress',
   cacheHeading: 'Browser model cache',
-  cacheBadgeCount: '{count} cached',
-  cacheBadgeEmpty: 'Not cached',
   cacheDescription:
     "Cache is stored in this browser's Cache Storage; reload or reopen the editor to reuse it without downloading again.",
   clearModelCache: 'Clear model cache',
