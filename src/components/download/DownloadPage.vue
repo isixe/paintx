@@ -211,9 +211,6 @@ onBeforeUnmount(() => {
                 <h2 class="text-[18px] font-semibold tracking-tight">
                   {{ release.tag_name }}
                 </h2>
-                <p v-if="release.name" class="text-[12px] text-muted-foreground">
-                  {{ release.name }}
-                </p>
                 <p v-if="publishedAt" class="text-[12px] text-muted-foreground">
                   {{ t('downloadPublished', { date: publishedAt }) }}
                 </p>
