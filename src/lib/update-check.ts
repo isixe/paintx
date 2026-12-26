@@ -89,15 +89,12 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
 
   const release = (await response.json()) as GithubRelease;
   if (!release?.tag_name || !isNewerVersion(release.tag_name, appVersion)) {
-    availableUpdate.value = null;
     return null;
   }
 
-  const info: UpdateInfo = {
+  return {
     currentVersion: appVersion,
     latestVersion: release.tag_name.replace(/^v/i, ''),
     releaseUrl: release.html_url,
   };
-  availableUpdate.value = info;
-  return info;
 }

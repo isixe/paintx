@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue';
 import { Download, Sparkles, X } from '@lucide/vue';
 import { t } from '@/lib/i18n';
 import {
+  availableUpdate,
   checkForUpdate,
   checkUpdatesOnStartup,
   initCheckUpdatesOnStartup,
@@ -22,6 +23,7 @@ onMounted(async () => {
     const info = await checkForUpdate();
     if (info) {
       updateInfo.value = info;
+      availableUpdate.value = info;
       visible.value = true;
     }
   } catch {

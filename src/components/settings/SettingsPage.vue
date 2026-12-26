@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { refAutoReset } from '@vueuse/core';
 import {
   ArrowLeft,
+  ArrowRight,
   Check,
   ChevronDown,
   CircleCheck,
@@ -64,6 +65,7 @@ import {
   initCheckUpdatesOnStartup,
   isDesktopApp,
   setCheckUpdatesOnStartup,
+  type UpdateInfo,
 } from '@/lib/update-check';
 import { appVersion } from '@/lib/version';
 import { navigate } from 'astro:transitions/client';
@@ -245,23 +247,35 @@ function handleToggleUpdateCheck(enabled: boolean) {
 }
 
 const checkingUpdates = ref(false);
+const MIN_UPDATE_CHECK_MS = 2000;
 
 async function handleCheckUpdate() {
   if (checkingUpdates.value) return;
   checkingUpdates.value = true;
+  const startedAt = Date.now();
+
+  let info: UpdateInfo | null = null;
+  let failed = false;
   try {
-    const info = await checkForUpdate();
-    if (info) {
-      showToast(t('updateNoticeDescription', { version: info.latestVersion }), 'info');
-    } else {
-      showToast(t('alreadyLatestVersion'), 'success');
-    }
+    info = await checkForUpdate();
   } catch (error) {
+    failed = true;
     console.warn(t('updateCheckFailed'), error);
-    showToast(t('updateCheckFailed'), 'error');
-  } finally {
-    checkingUpdates.value = false;
   }
+
+  const remaining = MIN_UPDATE_CHECK_MS - (Date.now() - startedAt);
+  if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
+
+  if (failed) {
+    showToast(t('updateCheckFailed'), 'error');
+  } else if (info) {
+    availableUpdate.value = info;
+    showToast(t('updateNoticeDescription', { version: info.latestVersion }), 'info');
+  } else {
+    availableUpdate.value = null;
+    showToast(t('alreadyLatestVersion'), 'success');
+  }
+  checkingUpdates.value = false;
 }
 
 const cpuCores = computed(() => cpuCoreCount());
@@ -987,7 +1001,13 @@ onBeforeUnmount(() => {
                   <span class="block text-[15px] font-medium">
                     {{ t('aboutCurrentVersion') }}
                   </span>
-                  <span class="mt-0.5 block text-[12px] text-muted-foreground"> v{{ appVersion }} </span>
+                  <span class="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
+                    <span>v{{ appVersion }}</span>
+                    <template v-if="availableUpdate">
+                      <ArrowRight class="size-3 text-muted-foreground" aria-hidden="true" />
+                      <span class="font-medium text-primary">v{{ availableUpdate.latestVersion }}</span>
+                    </template>
+                  </span>
                 </span>
                 <div
                   v-if="isDesktop || availableUpdate"
@@ -1004,7 +1024,7 @@ onBeforeUnmount(() => {
                     {{ t('updateDownload') }}
                   </a>
                   <Button
-                    v-if="isDesktop"
+                    v-if="isDesktop && !availableUpdate"
                     variant="outline"
                     size="sm"
                     :disabled="checkingUpdates"
