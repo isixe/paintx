@@ -50,6 +50,26 @@ const {
         }
       })();
     </script>
+    <script is:inline>
+      // Web-only analytics: never load inside the Electron desktop shell.
+      (() => {
+        try {
+          if (navigator.userAgent.includes('Electron')) return;
+          if (document.querySelector('script[data-paintx-analytics]')) return;
+          const script = document.createElement('script');
+          script.src = 'https://analytics.itea.dev/tracker.min.js';
+          script.defer = true;
+          // COEP require-corp blocks no-cors scripts; the analytics host sends
+          // Access-Control-Allow-Origin: *, so load it in CORS mode instead.
+          script.crossOrigin = 'anonymous';
+          script.dataset.websiteId = 'paintx';
+          script.dataset.paintxAnalytics = '';
+          document.head.appendChild(script);
+        } catch (error) {
+          console.warn('Could not load analytics', error);
+        }
+      })();
+    </script>
   </head>
   <body>
     <slot />
