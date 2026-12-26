@@ -120,7 +120,6 @@ const hint = computed(() => {
     return t('hintLoading', { size: formatBytes(currentModel.value.expectedBytes) });
   }
   if (props.modelState === 'error') return t('hintError');
-  if (props.processing) return t('hintProcessing');
   return '';
 });
 
