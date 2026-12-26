@@ -1339,7 +1339,7 @@ onBeforeUnmount(() => {
             <div class="ml-auto flex items-center gap-1.5">
               <button
                 type="button"
-                class="inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-card/70 px-2 text-xs transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                class="inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-card/70 px-2 text-[11px] transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 :disabled="downloadableSelectedCount === 0"
                 :aria-label="t('downloadSelected')"
                 @click="downloadSelected"
@@ -1349,7 +1349,7 @@ onBeforeUnmount(() => {
               </button>
               <button
                 type="button"
-                class="inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-card/70 px-2 text-xs transition hover:border-destructive/50 hover:bg-destructive hover:text-white focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                class="inline-flex h-7 items-center gap-1.5 rounded-md border border-border bg-card/70 px-2 text-[11px] transition hover:border-destructive/50 hover:bg-destructive hover:text-white focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
                 :disabled="selectedCount === 0 || anyProcessing"
                 :aria-label="t('deleteSelected')"
                 @click="removeSelectedItems"
