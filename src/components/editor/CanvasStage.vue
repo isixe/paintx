@@ -599,9 +599,19 @@ function onPointerMove(event: PointerEvent) {
     if (props.tool === 'rect') {
       rectEnd = point;
     } else if (lastPoint) {
-      if (lastPoint.x !== point.x || lastPoint.y !== point.y) {
-        paintSegment(lastPoint, point);
-        lastPoint = point;
+      // Coalesced events recover intermediate positions the browser merged while
+      // the main thread was busy (e.g. a model load), keeping strokes continuous
+      // instead of reducing them to isolated dots.
+      const coalesced = typeof event.getCoalescedEvents === 'function' ? event.getCoalescedEvents() : [];
+      const moves = coalesced.length > 0 ? coalesced : [event];
+      for (const move of moves) {
+        const moveRaw = toImagePoint(move.clientX, move.clientY);
+        if (!moveRaw) continue;
+        const next = clampToImage(moveRaw);
+        if (lastPoint.x !== next.x || lastPoint.y !== next.y) {
+          paintSegment(lastPoint, next);
+          lastPoint = next;
+        }
       }
     }
   }
@@ -609,10 +619,22 @@ function onPointerMove(event: PointerEvent) {
   scheduleRender();
 }
 
-function finishInteraction() {
+function finishInteraction(event?: PointerEvent) {
   if (interaction === 'paint') {
-    if (props.tool === 'rect' && rectStart && rectEnd) {
-      fillRectMask(rectStart, rectEnd);
+    if (props.tool === 'rect') {
+      if (rectStart && rectEnd) fillRectMask(rectStart, rectEnd);
+    } else if (lastPoint && event?.type === 'pointerup') {
+      // Pointer moves are frame-aligned and can be dropped entirely when the
+      // main thread stalls (e.g. during a model switch); extend the stroke to
+      // the release point so a drag never collapses into a lone dot.
+      const raw = toImagePoint(event.clientX, event.clientY);
+      if (raw) {
+        const end = clampToImage(raw);
+        if (end.x !== lastPoint.x || end.y !== lastPoint.y) {
+          paintSegment(lastPoint, end);
+          lastPoint = end;
+        }
+      }
     }
     rectStart = null;
     rectEnd = null;
@@ -655,7 +677,7 @@ function onPointerUp(event: PointerEvent) {
   }
 
   if (activePointer !== null && event.pointerId !== activePointer) return;
-  finishInteraction();
+  finishInteraction(event);
 }
 
 function onPointerLeave() {

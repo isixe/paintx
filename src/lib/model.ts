@@ -181,7 +181,9 @@ export async function readCachedModel(model: ModelDescriptor): Promise<ArrayBuff
 }
 
 export async function cacheModel(buffer: ArrayBuffer, model: ModelDescriptor): Promise<boolean> {
-  return idbPutModel(model, buffer.slice(0));
+  // IndexedDB structured-clones the buffer synchronously during put(), so pass
+  // it as-is instead of paying for an extra full-size slice copy.
+  return idbPutModel(model, buffer);
 }
 
 export interface CachedModelInfo {

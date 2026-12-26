@@ -300,11 +300,18 @@ async function runModelLoad(loader: ModelLoader): Promise<void> {
   modelProgress.label = t('progressPrepare');
 
   try {
+    let lastProgressAt = 0;
     const result = await loader((loaded, total) => {
       if (token !== modelToken) return;
+      const expected = total || selectedModel.value.expectedBytes;
+      // Download progress can fire dozens of times per second; committing every
+      // event re-renders the side panel and steals main-thread time from canvas
+      // strokes while a model switch is in flight.
+      if (loaded < expected && performance.now() - lastProgressAt < 100) return;
+      lastProgressAt = performance.now();
       modelProgress.loaded = loaded;
-      modelProgress.total = total || selectedModel.value.expectedBytes;
-      modelProgress.label = progressLabelFor(loaded, modelProgress.total);
+      modelProgress.total = expected;
+      modelProgress.label = progressLabelFor(loaded, expected);
     }, controller?.signal);
 
     if (token !== modelToken) return;
