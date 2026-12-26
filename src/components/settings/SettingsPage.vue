@@ -33,6 +33,7 @@ import ErrorLogPanel from '@/components/ui/ErrorLogPanel.vue';
 import GithubIcon from '@/components/ui/GithubIcon.vue';
 import Slider from '@/components/ui/Slider.vue';
 import Switch from '@/components/ui/Switch.vue';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { gpuAcceleration, initGpuAcceleration, setGpuAcceleration } from '@/lib/acceleration';
 import {
   batchConcurrency,
@@ -57,6 +58,7 @@ import {
 } from '@/lib/model';
 import { applyTheme, initTheme, theme, toggleTheme } from '@/lib/theme';
 import {
+  availableUpdate,
   checkForUpdate,
   checkUpdatesOnStartup,
   initCheckUpdatesOnStartup,
@@ -438,6 +440,7 @@ onBeforeUnmount(() => {
         </a>
 
         <a
+          v-if="!isDesktop"
           href="/download"
           class="inline-flex size-8 items-center justify-center gap-1.5 rounded-full border border-border bg-card/60 text-[12px] text-muted-foreground transition hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:w-auto sm:px-3"
           :title="t('downloadDesktop')"
@@ -986,18 +989,32 @@ onBeforeUnmount(() => {
                   </span>
                   <span class="mt-0.5 block text-[12px] text-muted-foreground"> v{{ appVersion }} </span>
                 </span>
-                <Button
-                  v-if="isDesktop"
-                  variant="outline"
-                  size="sm"
-                  class="shrink-0"
-                  :disabled="checkingUpdates"
-                  @click="handleCheckUpdate"
+                <div
+                  v-if="isDesktop || availableUpdate"
+                  class="flex shrink-0 flex-wrap items-center justify-end gap-2"
                 >
-                  <LoaderCircle v-if="checkingUpdates" class="size-3.5 animate-spin" />
-                  <RefreshCw v-else class="size-3.5" />
-                  {{ checkingUpdates ? t('checkingUpdate') : t('checkUpdate') }}
-                </Button>
+                  <a
+                    v-if="availableUpdate"
+                    :href="availableUpdate.releaseUrl"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    :class="buttonVariants({ variant: 'default', size: 'sm' })"
+                  >
+                    <Download class="size-3.5" />
+                    {{ t('updateDownload') }}
+                  </a>
+                  <Button
+                    v-if="isDesktop"
+                    variant="outline"
+                    size="sm"
+                    :disabled="checkingUpdates"
+                    @click="handleCheckUpdate"
+                  >
+                    <LoaderCircle v-if="checkingUpdates" class="size-3.5 animate-spin" />
+                    <RefreshCw v-else class="size-3.5" />
+                    {{ checkingUpdates ? t('checkingUpdate') : t('checkUpdate') }}
+                  </Button>
+                </div>
               </div>
 
               <div class="flex items-center gap-4 rounded-2xl border border-border/80 bg-card/40 p-4 sm:p-5">

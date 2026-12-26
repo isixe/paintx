@@ -52,6 +52,7 @@ import { initialModelId, loadModelBuffer, persistSelectedModelId } from '@/lib/m
 import { inpaintImage } from '@/lib/pipeline';
 import { initTheme } from '@/lib/theme';
 import type { ImageSource, ModelStatus, OutputFormat, ToolMode } from '@/lib/types';
+import { isDesktopApp } from '@/lib/update-check';
 
 interface Props {
   // Whether the editor is the visible app view; window-level listeners are skipped otherwise.
@@ -78,6 +79,7 @@ const MAX_RESULT_HISTORY = 20;
 type ItemRunResult = { ok: true; ms: number } | { ok: false; error: unknown };
 
 const props = defineProps<Props>();
+const isDesktop = isDesktopApp();
 
 const rootRef = ref<HTMLDivElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -1186,6 +1188,7 @@ onBeforeUnmount(() => {
         </a>
 
         <a
+          v-if="!isDesktop"
           href="/download"
           class="inline-flex size-8 items-center justify-center gap-2 rounded-full border border-border bg-card/60 text-[12px] transition hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none sm:w-auto sm:px-3"
           :title="t('downloadDesktop')"

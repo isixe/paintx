@@ -22,6 +22,9 @@ function readPreference(): boolean {
 /** Whether the desktop app checks GitHub for a new release on startup. */
 export const checkUpdatesOnStartup = ref(true);
 
+/** Latest release found by a check, shared so any view can offer the update. */
+export const availableUpdate = ref<UpdateInfo | null>(null);
+
 let initialized = false;
 
 /** Apply the persisted preference once per page load. */
@@ -85,11 +88,16 @@ export async function checkForUpdate(): Promise<UpdateInfo | null> {
   if (!response.ok) throw new Error(`GitHub API ${response.status}`);
 
   const release = (await response.json()) as GithubRelease;
-  if (!release?.tag_name || !isNewerVersion(release.tag_name, appVersion)) return null;
+  if (!release?.tag_name || !isNewerVersion(release.tag_name, appVersion)) {
+    availableUpdate.value = null;
+    return null;
+  }
 
-  return {
+  const info: UpdateInfo = {
     currentVersion: appVersion,
     latestVersion: release.tag_name.replace(/^v/i, ''),
     releaseUrl: release.html_url,
   };
+  availableUpdate.value = info;
+  return info;
 }
