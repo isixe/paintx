@@ -69,14 +69,7 @@ export function getModelById(id: string | null | undefined): ModelDescriptor {
   return MODELS.find((model) => model.id === id) ?? MODELS[0];
 }
 
-export function modelCacheKey(model: ModelDescriptor): string {
-  return `${import.meta.env.BASE_URL}__paintx_cache__/${model.name}`;
-}
-
 export const MODEL_INPUT_SIZE = MODELS[0].inputSize;
-
-/** Legacy Cache API bucket, kept only to migrate old entries into IndexedDB. */
-export const MODEL_CACHE_NAME = 'paintx-model-v1';
 
 export const ORT_ASSET_BASE = `${import.meta.env.BASE_URL}ort/`;
 

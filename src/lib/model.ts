@@ -1,10 +1,8 @@
 import {
-  MODEL_CACHE_NAME,
   MODEL_ID_STORAGE_KEY,
   DEFAULT_MODEL_ID_STORAGE_KEY,
   MODELS,
   DEFAULT_MODEL_ID,
-  modelCacheKey,
   type ModelDescriptor,
 } from './config';
 import { t } from './i18n';
@@ -18,16 +16,16 @@ export interface ModelLoadResult {
 type ProgressFn = (loaded: number, total: number) => void;
 
 /**
- * Model buffers persist in IndexedDB: it stores raw ArrayBuffers without
- * wrapping them in synthetic Responses, and survives storage pressure
- * better than the Cache API.
+ * Model buffers persist in IndexedDB: `models` holds the raw ArrayBuffers and
+ * `model-meta` holds lightweight metadata so listing cached models never has
+ * to deserialize the model payloads.
  */
-const MODEL_DB_NAME = 'paintx-model-db-v1';
+const MODEL_DB_NAME = 'paintx-model-cache';
 const MODEL_STORE = 'models';
+const MODEL_META_STORE = 'model-meta';
 const MIN_MODEL_BYTES = 1_000_000;
 
-interface StoredModel {
-  buffer: ArrayBuffer;
+interface StoredModelMeta {
   bytes: number;
   cachedAt: number;
 }
@@ -37,12 +35,20 @@ let dbPromise: Promise<IDBDatabase | null> | null = null;
 function openModelDb(): Promise<IDBDatabase | null> {
   if (typeof indexedDB === 'undefined') return Promise.resolve(null);
   dbPromise ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open(MODEL_DB_NAME, 1);
+    const request = indexedDB.open(MODEL_DB_NAME);
     request.onupgradeneeded = () => {
       const db = request.result;
-      if (!db.objectStoreNames.contains(MODEL_STORE)) db.createObjectStore(MODEL_STORE);
+      db.createObjectStore(MODEL_STORE);
+      db.createObjectStore(MODEL_META_STORE);
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => {
+        db.close();
+        dbPromise = null;
+      };
+      resolve(db);
+    };
     request.onerror = () => reject(request.error);
   }).catch((error) => {
     console.warn(t('warnOpenModelDb'), error);
@@ -66,78 +72,49 @@ function transactionDone(tx: IDBTransaction): Promise<void> {
   });
 }
 
-async function idbGetModel(model: ModelDescriptor): Promise<StoredModel | null> {
+async function idbGetModel(model: ModelDescriptor): Promise<ArrayBuffer | null> {
   const db = await openModelDb();
   if (!db) return null;
   try {
     const tx = db.transaction(MODEL_STORE, 'readonly');
-    const stored = await requestToPromise(
-      tx.objectStore(MODEL_STORE).get(model.id) as IDBRequest<StoredModel | undefined>,
+    const buffer = await requestToPromise(
+      tx.objectStore(MODEL_STORE).get(model.id) as IDBRequest<ArrayBuffer | undefined>,
     );
     await transactionDone(tx);
-    return stored ?? null;
+    return buffer ?? null;
   } catch (error) {
     console.warn(t('warnModelDbAccess'), error);
     return null;
   }
 }
 
-async function idbPutStored(model: ModelDescriptor, stored: StoredModel): Promise<boolean> {
+async function idbGetMeta(model: ModelDescriptor): Promise<StoredModelMeta | null> {
   const db = await openModelDb();
-  if (!db) return false;
+  if (!db) return null;
   try {
-    const tx = db.transaction(MODEL_STORE, 'readwrite');
-    tx.objectStore(MODEL_STORE).put(stored, model.id);
+    const tx = db.transaction(MODEL_META_STORE, 'readonly');
+    const meta = await requestToPromise(
+      tx.objectStore(MODEL_META_STORE).get(model.id) as IDBRequest<StoredModelMeta | undefined>,
+    );
     await transactionDone(tx);
-    return true;
+    return meta ?? null;
   } catch (error) {
     console.warn(t('warnModelDbAccess'), error);
-    return false;
+    return null;
   }
-}
-
-async function idbPutModel(model: ModelDescriptor, buffer: ArrayBuffer): Promise<boolean> {
-  return idbPutStored(model, { buffer, bytes: buffer.byteLength, cachedAt: Date.now() });
 }
 
 async function idbDeleteModel(model: ModelDescriptor): Promise<void> {
   const db = await openModelDb();
   if (!db) return;
   try {
-    const tx = db.transaction(MODEL_STORE, 'readwrite');
+    const tx = db.transaction([MODEL_STORE, MODEL_META_STORE], 'readwrite');
     tx.objectStore(MODEL_STORE).delete(model.id);
+    tx.objectStore(MODEL_META_STORE).delete(model.id);
     await transactionDone(tx);
   } catch (error) {
     console.warn(t('warnModelDbAccess'), error);
   }
-}
-
-function legacyCacheEntryUrl(model: ModelDescriptor): string {
-  return new URL(modelCacheKey(model), location.origin).href;
-}
-
-/** One-time move of a model stored in the legacy Cache API into IndexedDB. */
-async function readLegacyCache(model: ModelDescriptor): Promise<StoredModel | null> {
-  if (typeof caches === 'undefined') return null;
-  try {
-    const cache = await caches.open(MODEL_CACHE_NAME);
-    const response = await cache.match(legacyCacheEntryUrl(model));
-    if (!response) return null;
-    const buffer = await response.arrayBuffer();
-    if (buffer.byteLength <= MIN_MODEL_BYTES) return null;
-    const stored: StoredModel = { buffer, bytes: buffer.byteLength, cachedAt: Date.now() };
-    const migrated = await idbPutStored(model, stored);
-    if (migrated) await cache.delete(legacyCacheEntryUrl(model));
-    return stored;
-  } catch {
-    return null;
-  }
-}
-
-async function loadStoredModel(model: ModelDescriptor): Promise<StoredModel | null> {
-  const stored = await idbGetModel(model);
-  if (stored && stored.bytes > MIN_MODEL_BYTES) return stored;
-  return readLegacyCache(model);
 }
 
 export function readSelectedModelId(): string | null {
@@ -177,13 +154,28 @@ export function persistDefaultModelId(id: string): void {
 }
 
 export async function readCachedModel(model: ModelDescriptor): Promise<ArrayBuffer | null> {
-  return (await loadStoredModel(model))?.buffer ?? null;
+  const buffer = await idbGetModel(model);
+  return buffer && buffer.byteLength > MIN_MODEL_BYTES ? buffer : null;
 }
 
 export async function cacheModel(buffer: ArrayBuffer, model: ModelDescriptor): Promise<boolean> {
-  // IndexedDB structured-clones the buffer synchronously during put(), so pass
-  // it as-is instead of paying for an extra full-size slice copy.
-  return idbPutModel(model, buffer);
+  const db = await openModelDb();
+  if (!db) return false;
+  try {
+    const tx = db.transaction([MODEL_STORE, MODEL_META_STORE], 'readwrite');
+    // IndexedDB structured-clones the buffer synchronously during put(), so pass
+    // it as-is instead of paying for an extra full-size slice copy.
+    tx.objectStore(MODEL_STORE).put(buffer, model.id);
+    tx.objectStore(MODEL_META_STORE).put(
+      { bytes: buffer.byteLength, cachedAt: Date.now() } satisfies StoredModelMeta,
+      model.id,
+    );
+    await transactionDone(tx);
+    return true;
+  } catch (error) {
+    console.warn(t('warnModelDbAccess'), error);
+    return false;
+  }
 }
 
 export interface CachedModelInfo {
@@ -191,19 +183,15 @@ export interface CachedModelInfo {
 }
 
 export async function inspectCachedModel(model: ModelDescriptor): Promise<CachedModelInfo | null> {
-  const stored = await loadStoredModel(model);
-  return stored ? { bytes: stored.bytes } : null;
+  // Never deserialize the multi-megabyte model buffer here: this runs for every
+  // model whenever the model state becomes ready, and reading the buffers just
+  // to count them froze the main thread long enough to drop canvas strokes.
+  const meta = await idbGetMeta(model);
+  return meta ? { bytes: meta.bytes } : null;
 }
 
 export async function clearCachedModel(model: ModelDescriptor): Promise<void> {
   await idbDeleteModel(model);
-  if (typeof caches === 'undefined') return;
-  try {
-    const cache = await caches.open(MODEL_CACHE_NAME);
-    await cache.delete(legacyCacheEntryUrl(model));
-  } catch {
-    // best effort; the legacy entry is harmless if it cannot be removed
-  }
 }
 
 /** Bounds how long an unreachable host can delay the reachability probe. */
