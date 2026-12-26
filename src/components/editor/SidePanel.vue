@@ -31,7 +31,6 @@ const props = defineProps<{
   modelError: string | null;
   modelProgress: number;
   modelProgressLabel: string;
-  lastInferenceMs: number | null;
   gpuEnabled: boolean;
   gpuStatus: string | null;
   busy: boolean;
@@ -246,14 +245,6 @@ function onFormatChange(value: string) {
         <p v-if="hint" class="text-[12px] leading-relaxed text-muted-foreground">
           {{ hint }}
         </p>
-
-        <div
-          v-if="props.lastInferenceMs"
-          class="flex items-center justify-between rounded-md bg-muted/50 px-2.5 py-1.5 text-[12px] text-muted-foreground"
-        >
-          <span>{{ t('sideLastInference') }}</span>
-          <span class="tabular text-foreground/85"> {{ (props.lastInferenceMs / 1000).toFixed(1) }} s </span>
-        </div>
       </section>
 
       <section class="space-y-3">

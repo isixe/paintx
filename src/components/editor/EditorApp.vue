@@ -1587,7 +1587,6 @@ onBeforeUnmount(() => {
           :model-error="modelStatus.error"
           :model-progress="modelProgressRatio"
           :model-progress-label="modelProgress.label"
-          :last-inference-ms="lastInferenceMs"
           :gpu-enabled="gpuAcceleration"
           :gpu-status="gpuStatusText"
           :busy="anyProcessing"
@@ -1623,7 +1622,6 @@ onBeforeUnmount(() => {
           :model-error="modelStatus.error"
           :model-progress="modelProgressRatio"
           :model-progress-label="modelProgress.label"
-          :last-inference-ms="lastInferenceMs"
           :gpu-enabled="gpuAcceleration"
           :gpu-status="gpuStatusText"
           :busy="anyProcessing"
@@ -1663,6 +1661,9 @@ onBeforeUnmount(() => {
       <div class="flex shrink-0 items-center gap-3">
         <span v-if="source" class="hidden tabular md:inline">
           {{ t('footerZoom', { percent: Math.round(viewInfo.zoom * 100) }) }}
+        </span>
+        <span v-if="source && lastInferenceMs" class="hidden tabular sm:inline">
+          {{ t('footerLastInference', { seconds: (lastInferenceMs / 1000).toFixed(1) }) }}
         </span>
         <span class="inline-flex items-center gap-1.5">
           <Cpu class="size-3" />
