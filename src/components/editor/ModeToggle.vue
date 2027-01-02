@@ -19,8 +19,8 @@ const collapsed = ref(false);
 
 const modes = computed<{ value: EditMode; label: string; icon: Component }[]>(() => [
   { value: 'paint', label: t('modePaint'), icon: Brush },
-  { value: 'region', label: t('modeRegion'), icon: WandSparkles },
   { value: 'watermark', label: t('modeWatermark'), icon: Droplets },
+  { value: 'region', label: t('modeRegion'), icon: WandSparkles },
   { value: 'text', label: t('modeText'), icon: ScanText },
 ]);
 
