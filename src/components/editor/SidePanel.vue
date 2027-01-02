@@ -385,6 +385,9 @@ function onFormatChange(value: string) {
             <p class="text-[11px] leading-relaxed text-muted-foreground/80">
               {{ t('sideWatermarkHint') }}
             </p>
+            <p v-if="props.modelState === 'error'" class="text-[11px] leading-relaxed text-warning">
+              {{ t('sideWatermarkModelMissing') }}
+            </p>
           </div>
           <div>
             <span class="mb-[5px] block text-[12px] text-muted-foreground">{{

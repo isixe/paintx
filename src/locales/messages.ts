@@ -144,8 +144,8 @@ const zh = {
   modeRegionDesc: '区域识别模式 · 点击画面识别区域并增强蒙版',
   modeText: '文本选区',
   modeTextDesc: '文本选区模式 · 识别画面文字，点选或按精确文本生成蒙版',
-  modeWatermark: 'SLBR选区',
-  modeWatermarkDesc: 'SLBR选区模式 · 涂抹含水印区域，自动定位水印并恢复背景',
+  modeWatermark: 'SLBR涂抹',
+  modeWatermarkDesc: 'SLBR涂抹模式 · 涂抹含水印区域，自动定位水印并恢复背景',
   modeCollapse: '收起模式切换器',
   modeExpand: '展开模式切换器',
   toolDetectText: '检测文本 · 重新识别画面中的文字',
@@ -187,6 +187,8 @@ const zh = {
   sideWatermarkModel: 'SLBR 模型',
   sideWatermarkHint:
     '涂抹包含水印的区域后点击开始修复：SLBR 自动定位区域内的可见水印（含半透明水印）并恢复背景，未识别为水印的像素保持不变。',
+  sideWatermarkModelMissing:
+    '未找到 SLBR ONNX 模型文件。请运行 scripts/export_slbr_onnx.py 从官方权重导出，并把生成的 slbr_256.onnx 放入 public/models/ 目录；网页部署时将托管地址填入 src/config/models.ts 的 mirrors。',
   relatedToolsTitle: '相关工具',
   sectionRelatedToolsDescription: '浏览器端同类图片工具',
   sectionRelatedToolsIntro: '以下工具与 InpaintX 一样主打浏览器本地处理，点击卡片即可前往体验。',
@@ -510,9 +512,9 @@ const en: Record<MessageKey, string> = {
   modeRegionDesc: 'Region mode · click the image to detect a region and enhance the mask',
   modeText: 'Text select',
   modeTextDesc: 'Text mode · detect text, select boxes or match exact text to build the mask',
-  modeWatermark: 'SLBR select',
+  modeWatermark: 'SLBR paint',
   modeWatermarkDesc:
-    'SLBR selection mode · paint over the watermarked area, the model localizes the watermark and restores the background',
+    'SLBR paint mode · paint over the watermarked area, the model localizes the watermark and restores the background',
   modeCollapse: 'Collapse mode switcher',
   modeExpand: 'Expand mode switcher',
   toolDetectText: 'Detect text · re-run text detection',
@@ -554,6 +556,8 @@ const en: Record<MessageKey, string> = {
   sideWatermarkModel: 'SLBR model',
   sideWatermarkHint:
     'Paint over the watermarked area, then start processing: SLBR localizes the visible watermark inside the selection (semi-transparent ones included) and restores the background. Pixels it does not detect as watermark stay unchanged.',
+  sideWatermarkModelMissing:
+    'The SLBR ONNX model file was not found. Run scripts/export_slbr_onnx.py to export it from the official checkpoint, place slbr_256.onnx into public/models/, and add your hosted URL to the mirrors in src/config/models.ts for web deployments.',
   relatedToolsTitle: 'Related tools',
   sectionRelatedToolsDescription: 'Browser-based image tools',
   sectionRelatedToolsIntro:

@@ -5,9 +5,10 @@ SLBR (Visible Watermark Removal via Self-calibrated Localization and Background
 Refinement, ACM MM 2021) predicts the watermark mask from the image alone and
 restores the background underneath, which suits semi-transparent watermarks.
 The official release only ships a PyTorch checkpoint, so this script performs
-the one-time conversion into the fixed 512x512 ONNX export the app runs with
-onnxruntime-web (`src/config/models.ts` -> `slbr-512`, input kind
-`slbr-image`).
+the one-time conversion into the fixed 256x256 ONNX export the app runs with
+onnxruntime-web (`src/config/models.ts` -> `slbr-256`, input kind
+`slbr-image`). 256 is the resolution the official test scripts use
+(`scripts/test.sh` INPUT_SIZE=256); the network is fully convolutional.
 
 One-time setup
 --------------
@@ -15,17 +16,24 @@ One-time setup
 1. Install the dependencies (CPU torch is enough):
 
    pip install torch torchvision onnx onnxruntime opencv-python numpy
+   # the SLBR repo also imports: tensorboardX progress tqdm scikit-image scikit-learn
 
 2. Clone the official repository next to this project (it provides the network
    definition that matches the checkpoint):
 
    git clone https://github.com/bcmi/SLBR-Visible-Watermark-Removal
 
-3. Download the pretrained CLWD checkpoint (`model_best.pth.tar`) from the
-   links in the SLBR README (Google Drive / OneDrive). A direct PyTorch mirror
-   is available at:
+   On current scikit-image the repo's evaluation imports need a small shim in
+   the clone (src/models/BasicModel.py and src/models/SLBR.py):
 
-   https://huggingface.co/CuiMuxuan/moonshine-models/resolve/main/slbr.pth.tar
+   - from skimage.measure import compare_psnr,compare_ssim
+   + from skimage.metrics import peak_signal_noise_ratio as compare_psnr, structural_similarity as compare_ssim
+
+3. Download the pretrained CLWD checkpoint (`model_best.pth.tar`) from the
+   links in the SLBR README (Google Drive / OneDrive). Mirrors:
+
+   - https://github.com/KKamaleshKumar/WMR-Model-Weigths/releases/download/BASNet/model_best.pth.tar
+   - https://huggingface.co/CuiMuxuan/moonshine-models/resolve/main/slbr.pth.tar
 
 Usage
 -----
@@ -34,9 +42,9 @@ Usage
      --checkpoint /path/to/model_best.pth.tar \
      --slbr-repo /path/to/SLBR-Visible-Watermark-Removal
 
-The export is written to `public/models/slbr_512.onnx` by default (the folder
+The export is written to `public/models/slbr_256.onnx` by default (the folder
 is gitignored; see `src/config/models.ts` for how the file is resolved). After
-exporting, copy the printed byte size into `expectedBytes` of the `slbr-512`
+exporting, copy the printed byte size into `expectedBytes` of the `slbr-256`
 entry in `src/config/models.ts`, then upload the file to a hosting location of
 your choice and add the URL to the entry's `mirrors` for the web deployment.
 """
@@ -67,7 +75,7 @@ CHECKPOINT_ARGS = SimpleNamespace(
     name="inpaintx-export",
 )
 
-DEFAULT_OUTPUT = Path(__file__).resolve().parent.parent / "public" / "models" / "slbr_512.onnx"
+DEFAULT_OUTPUT = Path(__file__).resolve().parent.parent / "public" / "models" / "slbr_256.onnx"
 
 
 class SlbrExportWrapper(nn.Module):
@@ -175,7 +183,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--checkpoint", required=True, help="Path to the SLBR .pth.tar checkpoint")
     parser.add_argument("--slbr-repo", required=True, help="Path to the bcmi/SLBR-Visible-Watermark-Removal checkout")
-    parser.add_argument("--size", type=int, default=512, help="Fixed input resolution (default: 512)")
+    parser.add_argument("--size", type=int, default=256, help="Fixed input resolution (default: 256)")
     parser.add_argument("--opset", type=int, default=17, help="ONNX opset version (default: 17)")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help=f"Output path (default: {DEFAULT_OUTPUT})")
     cli = parser.parse_args()

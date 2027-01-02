@@ -505,18 +505,18 @@ export const MODEL_CONFIG = {
       label: 'SLBR',
       models: [
         {
-          id: 'slbr-512',
-          label: 'SLBR 512',
-          name: 'slbr_512.onnx',
-          inputSize: 512,
-          // Approximate fp32 export size; `scripts/export_slbr_onnx.py`
-          // prints the real byte size — update this after the first export.
-          expectedBytes: 95_000_000,
+          id: 'slbr-256',
+          label: 'SLBR 256',
+          name: 'slbr_256.onnx',
+          inputSize: 256,
+          // Official protocol resolution (scripts/test.sh INPUT_SIZE=256).
+          // Actual fp32 export size printed by `scripts/export_slbr_onnx.py`.
+          expectedBytes: 86_612_294,
           // SLBR takes the image tensor only (no mask) and returns the
           // restored background plus the watermark mask.
           input: 'slbr-image',
           descKey: 'modelDescSlbr',
-          sources: `${import.meta.env.BASE_URL}models/slbr_512.onnx`,
+          sources: `${import.meta.env.BASE_URL}models/slbr_256.onnx`,
           mirrors: [],
         },
       ],

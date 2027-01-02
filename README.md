@@ -21,7 +21,7 @@ InpaintX is a browser-based watermark removal and image inpainting tool powered 
   - _Paint_: brush or rectangle masks with adjustable feathering, plus apply-mask-to-all
   - _Region detection_: click a subject in the image to select the region with a SAM-family model, repainted into the mask with the current brush
   - _Text selection_: local PP-OCR detects and recognizes text in the image; click or drag text boxes, or select boxes by exact text match, and fill whole box rectangles into the mask
-  - _SLBR selection_: paint over a watermarked area and the SLBR model localizes the visible watermark inside the selection (semi-transparent watermarks included) and restores the background
+  - _SLBR paint_: paint over a watermarked area and the SLBR model localizes the visible watermark inside the selection (semi-transparent watermarks included) and restores the background
 - **Batch processing** — upload multiple images, paint per-image masks, and inpaint them in parallel
 - **Undo / redo** — mask strokes and repaired results are both reversible
 - **View switching** — thumbnails, image switcher, list view with batch select / download / delete, desktop navigation, and clear-all
@@ -74,14 +74,15 @@ Models are organized into categories (inpainting, region detection, text recogni
 
 | Model    | Input size | Size    | Notes                                                                                 |
 | -------- | ---------: | ------- | ------------------------------------------------------------------------------------- |
-| SLBR 512 |        512 | ≈ 90 MB | Localizes visible watermarks and restores the background; suits semi-transparent ones |
+| SLBR 256 |        256 | ≈ 82 MB | Localizes visible watermarks and restores the background; suits semi-transparent ones |
 
 The SLBR ONNX export is produced from the official PyTorch checkpoint with
-`scripts/export_slbr_onnx.py` (see the script header for the one-time setup).
-The primary source is the gitignored `public/models/` folder, so drop the
-exported `slbr_512.onnx` there for local runs and desktop builds, then add the
-URL of your hosted copy to the `mirrors` of the `slbr-512` entry in
-`src/config/models.ts` for the web deployment.
+`scripts/export_slbr_onnx.py` (see the script header for the one-time setup;
+256 is the resolution the official test scripts use). The primary source is the
+gitignored `public/models/` folder, so drop the exported `slbr_256.onnx` there
+for local runs and desktop builds, then add the URL of your hosted copy to the
+`mirrors` of the `slbr-256` entry in `src/config/models.ts` for the web
+deployment.
 
 ## Getting started
 
