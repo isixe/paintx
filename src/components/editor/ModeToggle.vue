@@ -43,10 +43,10 @@ function onSelect(value: EditMode) {
 </script>
 
 <template>
-  <div class="flex flex-col items-center">
+  <div class="flex max-w-full flex-col items-center">
     <div
       v-if="!collapsed || !attached"
-      class="flex items-center gap-0.5 p-1"
+      class="flex max-w-full items-center gap-0.5 overflow-x-auto p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       :class="panelClass"
       role="group"
       :aria-label="t('editMode')"
@@ -55,7 +55,7 @@ function onSelect(value: EditMode) {
         v-for="mode in modes"
         :key="mode.value"
         type="button"
-        class="inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-50"
+        class="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60 disabled:pointer-events-none disabled:opacity-50"
         :class="
           props.modelValue === mode.value
             ? 'text-primary shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--primary)_38%,transparent)] hover:text-primary lg:bg-primary/15 lg:hover:bg-primary/20'
@@ -71,7 +71,7 @@ function onSelect(value: EditMode) {
       <button
         v-if="attached"
         type="button"
-        class="inline-flex h-7 w-6 items-center justify-center rounded-md text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        class="inline-flex h-7 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
         :aria-label="t('modeCollapse')"
         :aria-expanded="true"
         @click="collapsed = true"
