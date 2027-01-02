@@ -17,11 +17,11 @@ InpaintX is a browser-based watermark removal and image inpainting tool powered 
 ## Features
 
 - **Local inference** — WebGPU acceleration when available, WASM fallback, and no data upload
-- **Four edit modes** — paint (brush / rectangle), region detection, text selection, and SLBR watermark selection, with the last used mode persisted locally
+- **Four edit modes** — paint (brush / rectangle), SLBR, region detection, and text selection, with the last used mode persisted locally
   - _Paint_: brush or rectangle masks with adjustable feathering, plus apply-mask-to-all
   - _Region detection_: click a subject in the image to select the region with a SAM-family model, repainted into the mask with the current brush
   - _Text selection_: local PP-OCR detects and recognizes text in the image; click or drag text boxes, or select boxes by exact text match, and fill whole box rectangles into the mask
-  - _SLBR paint_: paint over a watermarked area and the SLBR model localizes the visible watermark inside the selection (semi-transparent watermarks included) and restores the background
+  - _SLBR_: paint over a watermarked area and the SLBR model localizes the visible watermark inside the selection (semi-transparent watermarks included) and restores the background
 - **Batch processing** — upload multiple images, paint per-image masks, and inpaint them in parallel
 - **Undo / redo** — mask strokes and repaired results are both reversible
 - **View switching** — thumbnails, image switcher, list view with batch select / download / delete, desktop navigation, and clear-all
