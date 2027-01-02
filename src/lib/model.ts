@@ -7,9 +7,13 @@ import {
   OCR_MODEL_ID_STORAGE_KEY,
   DEFAULT_OCR_MODEL_ID,
   DEFAULT_OCR_MODEL_ID_STORAGE_KEY,
+  WATERMARK_MODEL_ID_STORAGE_KEY,
+  DEFAULT_WATERMARK_MODEL_ID,
+  DEFAULT_WATERMARK_MODEL_ID_STORAGE_KEY,
   MODELS,
   REGION_MODELS,
   OCR_MODELS,
+  WATERMARK_MODELS,
   DEFAULT_MODEL_ID,
   type ModelDescriptor,
 } from './config';
@@ -222,6 +226,48 @@ export function readDefaultOcrModelId(): string {
 export function persistDefaultOcrModelId(id: string): void {
   try {
     localStorage.setItem(DEFAULT_OCR_MODEL_ID_STORAGE_KEY, id);
+  } catch (error) {
+    console.warn(t('warnSaveDefaultModel'), error);
+  }
+}
+
+export function readSelectedWatermarkModelId(): string | null {
+  try {
+    return localStorage.getItem(WATERMARK_MODEL_ID_STORAGE_KEY);
+  } catch (error) {
+    console.warn(t('warnReadModelSelection'), error);
+    return null;
+  }
+}
+
+export function persistSelectedWatermarkModelId(id: string): void {
+  try {
+    localStorage.setItem(WATERMARK_MODEL_ID_STORAGE_KEY, id);
+  } catch (error) {
+    console.warn(t('warnSaveModelSelection'), error);
+  }
+}
+
+export function initialWatermarkModelId(): string {
+  const selectedId = readSelectedWatermarkModelId();
+  if (selectedId && WATERMARK_MODELS.some((model) => model.id === selectedId)) return selectedId;
+  return readDefaultWatermarkModelId();
+}
+
+export function readDefaultWatermarkModelId(): string {
+  try {
+    const raw = localStorage.getItem(DEFAULT_WATERMARK_MODEL_ID_STORAGE_KEY);
+    if (raw && WATERMARK_MODELS.some((model) => model.id === raw)) return raw;
+    return DEFAULT_WATERMARK_MODEL_ID;
+  } catch (error) {
+    console.warn(t('warnReadDefaultModel'), error);
+    return DEFAULT_WATERMARK_MODEL_ID;
+  }
+}
+
+export function persistDefaultWatermarkModelId(id: string): void {
+  try {
+    localStorage.setItem(DEFAULT_WATERMARK_MODEL_ID_STORAGE_KEY, id);
   } catch (error) {
     console.warn(t('warnSaveDefaultModel'), error);
   }

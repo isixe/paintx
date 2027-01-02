@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, type Component } from 'vue';
-import { Brush, ChevronDown, ChevronUp, ScanText, WandSparkles } from '@lucide/vue';
+import { Brush, ChevronDown, ChevronUp, Droplets, ScanText, WandSparkles } from '@lucide/vue';
 import { t } from '@/lib/i18n';
 import type { EditMode } from '@/lib/types';
 
@@ -21,6 +21,7 @@ const modes = computed<{ value: EditMode; label: string; icon: Component }[]>(()
   { value: 'paint', label: t('modePaint'), icon: Brush },
   { value: 'region', label: t('modeRegion'), icon: WandSparkles },
   { value: 'text', label: t('modeText'), icon: ScanText },
+  { value: 'watermark', label: t('modeWatermark'), icon: Droplets },
 ]);
 
 const panelClass = computed(() =>

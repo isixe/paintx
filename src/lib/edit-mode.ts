@@ -4,7 +4,7 @@ import type { EditMode } from './types';
 const STORAGE_KEY = 'inpaintx.edit-mode';
 
 function isEditMode(value: string | null): value is EditMode {
-  return value === 'paint' || value === 'region' || value === 'text';
+  return value === 'paint' || value === 'region' || value === 'text' || value === 'watermark';
 }
 
 /** Restore the last selected mode so reloads and new images keep it. */

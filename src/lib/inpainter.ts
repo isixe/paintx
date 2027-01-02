@@ -22,6 +22,8 @@ interface WorkerResult {
   type: 'result';
   id: number;
   data: ArrayBuffer;
+  /** SLBR only: binary watermark mask (1 = watermark) at model resolution. */
+  mask?: ArrayBuffer;
   ms: number;
 }
 
@@ -53,7 +55,11 @@ export class Inpainter {
   private pending = new Map<
     number,
     {
-      resolve: (value: { data: Uint8ClampedArray<ArrayBuffer>; ms: number }) => void;
+      resolve: (value: {
+        data: Uint8ClampedArray<ArrayBuffer>;
+        ms: number;
+        mask?: Uint8Array<ArrayBuffer>;
+      }) => void;
       reject: (error: Error) => void;
     }
   >();
@@ -116,7 +122,11 @@ export class Inpainter {
         const pending = this.pending.get(message.id);
         if (pending) {
           this.pending.delete(message.id);
-          pending.resolve({ data: new Uint8ClampedArray(message.data), ms: message.ms });
+          pending.resolve({
+            data: new Uint8ClampedArray(message.data),
+            ms: message.ms,
+            mask: message.mask ? new Uint8Array(message.mask) : undefined,
+          });
         }
         return;
       }
@@ -177,12 +187,19 @@ export class Inpainter {
     );
   }
 
-  run(tensors: ModelTensors, size: number): Promise<{ data: Uint8ClampedArray<ArrayBuffer>; ms: number }> {
+  run(
+    tensors: ModelTensors,
+    size: number,
+  ): Promise<{ data: Uint8ClampedArray<ArrayBuffer>; ms: number; mask?: Uint8Array<ArrayBuffer> }> {
     if (!this.worker || !this.ready) {
       return Promise.reject(new Error(t('errInferenceNotReady')));
     }
     const id = this.nextId++;
-    const promise = new Promise<{ data: Uint8ClampedArray<ArrayBuffer>; ms: number }>((resolve, reject) => {
+    const promise = new Promise<{
+      data: Uint8ClampedArray<ArrayBuffer>;
+      ms: number;
+      mask?: Uint8Array<ArrayBuffer>;
+    }>((resolve, reject) => {
       this.pending.set(id, { resolve, reject });
     });
 
@@ -191,6 +208,9 @@ export class Inpainter {
     if (tensors.kind === 'lama-packed') {
       transfer.push(tensors.input.buffer);
       message = { type: 'run', id, kind: tensors.kind, size, image: tensors.input.buffer };
+    } else if (tensors.kind === 'slbr-image') {
+      transfer.push(tensors.image.buffer);
+      message = { type: 'run', id, kind: tensors.kind, size, image: tensors.image.buffer };
     } else {
       transfer.push(tensors.image.buffer, tensors.mask.buffer);
       message = {

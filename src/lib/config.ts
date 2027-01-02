@@ -14,8 +14,11 @@
  *   intact) + mask [1, 1, size, size] float32 where 1 = repaint.
  * - `image-mask-u8`: image [1, 3, size, size] uint8 raw RGB + INVERTED mask
  *   [1, 1, size, size] uint8 where 255 = keep and 0 = repaint (MI-GAN).
+ * - `slbr-image`: image [1, 3, size, size] float32 in [0, 1] with no mask
+ *   input; the model predicts the watermark itself and returns the restored
+ *   background plus the watermark mask (SLBR).
  */
-export type ModelInputKind = 'lama-packed' | 'image-mask-f32' | 'image-mask-u8';
+export type ModelInputKind = 'lama-packed' | 'image-mask-f32' | 'image-mask-u8' | 'slbr-image';
 
 /** i18n message keys allowed as a model description. */
 export type ModelDescKey =
@@ -35,7 +38,8 @@ export type ModelDescKey =
   | 'modelDescEfficientVitSam'
   | 'modelDescPpOcrDet'
   | 'modelDescPpOcrRec'
-  | 'modelDescPpOcrDict';
+  | 'modelDescPpOcrDict'
+  | 'modelDescSlbr';
 
 /** Tensor protocol implemented by the region detection worker. */
 export type RegionModelKind =
@@ -63,7 +67,8 @@ export interface ModelDescriptor {
 export type ModelTensors =
   | { kind: 'lama-packed'; input: Float32Array }
   | { kind: 'image-mask-f32'; image: Float32Array; mask: Float32Array }
-  | { kind: 'image-mask-u8'; image: Uint8Array; mask: Uint8Array };
+  | { kind: 'image-mask-u8'; image: Uint8Array; mask: Uint8Array }
+  | { kind: 'slbr-image'; image: Float32Array };
 
 import { MODEL_CONFIG } from '../config/models';
 
@@ -103,7 +108,7 @@ export interface ModelGroupDescriptor {
   ocrs?: OcrModelConfig[];
 }
 
-export type ModelCategoryId = 'inpaint' | 'segment' | 'ocr';
+export type ModelCategoryId = 'inpaint' | 'segment' | 'ocr' | 'watermark';
 
 /** A task category (tab in settings) holding one or more model groups. */
 export interface ModelCategoryDescriptor {
@@ -120,6 +125,9 @@ export const SAM_MODEL_GROUP: ModelGroupDescriptor = MODEL_CONFIG.segment[0];
 /** OCR model group (text detection + recognition bundles). */
 export const OCR_MODEL_GROUP: ModelGroupDescriptor = MODEL_CONFIG.ocr[0];
 
+/** Watermark removal model group (SLBR localization + background refinement). */
+export const WATERMARK_MODEL_GROUP: ModelGroupDescriptor = MODEL_CONFIG.watermark[0];
+
 /** Flat view over all inpainting models, preserving group order. */
 export const MODELS: ModelDescriptor[] = MODEL_GROUPS.flatMap((group) => group.models);
 
@@ -128,6 +136,7 @@ export const MODEL_CATEGORIES: ModelCategoryDescriptor[] = [
   { id: 'inpaint', groups: MODEL_CONFIG.inpaint },
   { id: 'segment', groups: MODEL_CONFIG.segment },
   { id: 'ocr', groups: MODEL_CONFIG.ocr },
+  { id: 'watermark', groups: MODEL_CONFIG.watermark },
 ];
 
 /** Flat view over every model listed in settings (all categories). */
@@ -207,6 +216,19 @@ export function getOcrModelById(id: string | null | undefined): OcrModelDescript
 export const DEFAULT_OCR_MODEL_ID = OCR_MODELS[0].id;
 export const OCR_MODEL_ID_STORAGE_KEY = 'inpaintx.ocr-model';
 export const DEFAULT_OCR_MODEL_ID_STORAGE_KEY = 'inpaintx.default-ocr-model';
+
+/** Flat view over all watermark removal models (SLBR family). */
+export const WATERMARK_MODELS: ModelDescriptor[] = MODEL_CATEGORIES.flatMap((category) =>
+  category.id === 'watermark' ? category.groups.flatMap((group) => group.models) : [],
+);
+
+export function getWatermarkModelById(id: string | null | undefined): ModelDescriptor {
+  return WATERMARK_MODELS.find((model) => model.id === id) ?? WATERMARK_MODELS[0];
+}
+
+export const DEFAULT_WATERMARK_MODEL_ID = WATERMARK_MODELS[0].id;
+export const WATERMARK_MODEL_ID_STORAGE_KEY = 'inpaintx.watermark-model';
+export const DEFAULT_WATERMARK_MODEL_ID_STORAGE_KEY = 'inpaintx.default-watermark-model';
 
 /** Initial selection when the user has not picked a model yet. */
 export const DEFAULT_MODEL_ID = MODELS.find((model) => model.id === 'migan-512')?.id ?? MODELS[0].id;
