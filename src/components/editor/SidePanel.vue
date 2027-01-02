@@ -24,7 +24,10 @@ import {
   OCR_MODEL_GROUP,
   REGION_MODELS,
   SAM_MODEL_GROUP,
+  WATERMARK_MODEL_GROUP,
+  WATERMARK_MODELS,
   getModelById,
+  getWatermarkModelById,
 } from '@/lib/config';
 import { formatBytes } from '@/lib/image';
 import { inspectCachedModel } from '@/lib/model';
@@ -39,6 +42,7 @@ const props = defineProps<{
   selectedModel: string;
   selectedRegionModel: string;
   selectedOcrModel: string;
+  selectedWatermarkModel: string;
   modelState: ModelStatus['state'];
   modelError: string | null;
   modelProgress: number;
@@ -55,6 +59,8 @@ const props = defineProps<{
   regionMode?: boolean;
   /** Text mode is active; shows the text selection panel. */
   textMode?: boolean;
+  /** SLBR watermark mode is active; shows the SLBR model selector instead of the inpainting one. */
+  watermarkMode?: boolean;
   /** Number of OCR-detected text boxes on the active image. */
   textBoxCount?: number;
   /** Number of currently selected text boxes. */
@@ -73,6 +79,7 @@ const emit = defineEmits<{
   selectModel: [id: string];
   selectRegionModel: [id: string];
   selectOcrModel: [id: string];
+  selectWatermarkModel: [id: string];
   retryModel: [];
   clearMask: [];
   clearAll: [];
@@ -102,7 +109,11 @@ const formatOptions = computed(() => [
   { value: 'image/webp', label: t('formatWebp') },
 ]);
 
-const currentModel = computed(() => getModelById(props.selectedModel));
+const currentModel = computed(() =>
+  props.watermarkMode
+    ? getWatermarkModelById(props.selectedWatermarkModel)
+    : getModelById(props.selectedModel),
+);
 
 const cachedModelIds = ref<Set<string>>(new Set());
 
@@ -157,6 +168,20 @@ const ocrModelOptions = computed(() =>
     description: `${t(model.descKey)} · ${formatBytes(model.expectedBytes)}`,
     done: model.models.every((file) => cachedModelIds.value.has(file.id)),
     group: OCR_MODEL_GROUP.label,
+  })),
+);
+
+const watermarkModelGroupLabels = new Map(
+  WATERMARK_MODELS.map((model) => [model.id, WATERMARK_MODEL_GROUP.label] as const),
+);
+
+const watermarkModelOptions = computed(() =>
+  WATERMARK_MODELS.map((model) => ({
+    value: model.id,
+    label: model.label,
+    description: `${t(model.descKey)} · ${formatBytes(model.expectedBytes)}`,
+    done: cachedModelIds.value.has(model.id),
+    group: watermarkModelGroupLabels.get(model.id),
   })),
 );
 
@@ -355,7 +380,30 @@ function onFormatChange(value: string) {
           />
         </div>
 
-        <div>
+        <div v-if="props.watermarkMode" class="space-y-2">
+          <div class="space-y-2.5 rounded-lg border border-border/70 p-3">
+            <p class="text-[11px] leading-relaxed text-muted-foreground/80">
+              {{ t('sideWatermarkHint') }}
+            </p>
+            <p v-if="props.modelState === 'error'" class="text-[11px] leading-relaxed text-warning">
+              {{ t('sideWatermarkModelMissing') }}
+            </p>
+          </div>
+          <div>
+            <span class="mb-[5px] block text-[12px] text-muted-foreground">{{
+              t('sideWatermarkModel')
+            }}</span>
+            <Select
+              :model-value="props.selectedWatermarkModel"
+              :options="watermarkModelOptions"
+              :disabled="props.busy"
+              content-class="w-[var(--reka-select-trigger-width)] max-w-[calc(100vw-2rem)]"
+              @update:model-value="emit('selectWatermarkModel', $event)"
+            />
+          </div>
+        </div>
+
+        <div v-else>
           <span class="mb-[5px] block text-[12px] text-muted-foreground">{{ t('sideModel') }}</span>
           <Select
             :model-value="selectedModel"

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, type Component } from 'vue';
-import { Brush, ChevronDown, ChevronUp, ScanText, WandSparkles } from '@lucide/vue';
+import { Brush, ChevronDown, ChevronUp, Droplets, ScanText, WandSparkles } from '@lucide/vue';
 import { t } from '@/lib/i18n';
 import type { EditMode } from '@/lib/types';
 
@@ -20,6 +20,7 @@ const collapsed = ref(false);
 const modes = computed<{ value: EditMode; label: string; icon: Component }[]>(() => [
   { value: 'paint', label: t('modePaint'), icon: Brush },
   { value: 'region', label: t('modeRegion'), icon: WandSparkles },
+  { value: 'watermark', label: t('modeWatermark'), icon: Droplets },
   { value: 'text', label: t('modeText'), icon: ScanText },
 ]);
 

@@ -35,6 +35,7 @@ import {
   getModelById,
   getOcrModelById,
   getRegionModelById,
+  getWatermarkModelById,
   type ModelDescriptor,
 } from '@/lib/config';
 import { gpuAcceleration, initGpuAcceleration, setGpuAcceleration } from '@/lib/acceleration';
@@ -56,10 +57,12 @@ import {
   initialModelId,
   initialOcrModelId,
   initialRegionModelId,
+  initialWatermarkModelId,
   loadModelBuffer,
   persistSelectedModelId,
   persistSelectedOcrModelId,
   persistSelectedRegionModelId,
+  persistSelectedWatermarkModelId,
 } from '@/lib/model';
 import { inpaintImage } from '@/lib/pipeline';
 import { OcrDetector } from '@/lib/ocr';
@@ -230,9 +233,20 @@ const modelProgress = reactive({
   label: t('progressPrepare'),
 });
 const selectedModelId = ref(DEFAULT_MODEL_ID);
-const selectedModel = computed(() => getModelById(selectedModelId.value));
 const selectedRegionModelId = ref(initialRegionModelId());
 const selectedOcrModelId = ref(initialOcrModelId());
+const selectedWatermarkModelId = ref(initialWatermarkModelId());
+// The model driving inference follows the edit mode: SLBR mode runs the
+// watermark removal model, every other mode runs the selected inpainting one.
+const activeModel = computed(() =>
+  editMode.value === 'watermark'
+    ? getWatermarkModelById(selectedWatermarkModelId.value)
+    : getModelById(selectedModelId.value),
+);
+/** Model the loading progress / download notice refer to. */
+const loadingModel = ref<ModelDescriptor>(MODELS[0]);
+/** Model id held by the live inference session; null until the first load finishes. */
+const loadedModelId = ref<string | null>(null);
 const threadCount = ref(detectThreads());
 const isolated = ref(typeof crossOriginIsolated !== 'undefined' && crossOriginIsolated);
 const provider = ref<InferenceProvider>('wasm');
@@ -283,7 +297,7 @@ function showToast(message: string, kind: 'info' | 'success' | 'error' = 'info')
 }
 
 function progressLabelFor(loaded: number, total: number): string {
-  const safeTotal = total || selectedModel.value.expectedBytes;
+  const safeTotal = total || loadingModel.value.expectedBytes;
   if (loaded >= safeTotal) return t('progressCaching');
   return t('progressDownloading', {
     loaded: formatBytes(loaded),
@@ -589,14 +603,14 @@ async function runModelLoad(loader: ModelLoader): Promise<void> {
   modelStatus.bytes = 0;
   modelStatus.cached = false;
   modelProgress.loaded = 0;
-  modelProgress.total = selectedModel.value.expectedBytes;
+  modelProgress.total = loadingModel.value.expectedBytes;
   modelProgress.label = t('progressPrepare');
 
   try {
     let lastProgressAt = 0;
     const result = await loader((loaded, total) => {
       if (token !== modelToken) return;
-      const expected = total || selectedModel.value.expectedBytes;
+      const expected = total || loadingModel.value.expectedBytes;
       // Download progress can fire dozens of times per second; committing every
       // event re-renders the side panel and steals main-thread time from canvas
       // strokes while a model switch is in flight.
@@ -620,6 +634,7 @@ async function runModelLoad(loader: ModelLoader): Promise<void> {
     if (token !== modelToken) return;
 
     modelStatus.state = 'ready';
+    loadedModelId.value = loadingModel.value.id;
     provider.value = inpainter.provider;
     threadCount.value = inpainter.threadCount;
     isolated.value = inpainter.isolated;
@@ -645,12 +660,20 @@ function trackModelLoad(loader: ModelLoader): Promise<void> {
   return promise;
 }
 
+/** Loads the model for the current edit mode (SLBR model in watermark mode). */
+function loadActiveModel(): Promise<void> {
+  const target = activeModel.value;
+  loadingModel.value = target;
+  return trackModelLoad((onProgress, signal) => loadModelBuffer({ model: target, onProgress, signal }));
+}
+
 function ensureModel(force = false): Promise<void> {
-  if (!force && modelStatus.state === 'ready' && inpainter.isReady) return Promise.resolve();
-  if (!force && modelPromise) return modelPromise;
-  return trackModelLoad((onProgress, signal) =>
-    loadModelBuffer({ model: selectedModel.value, onProgress, signal }),
-  );
+  if (force) return loadActiveModel();
+  if (modelStatus.state === 'ready' && inpainter.isReady && loadedModelId.value === activeModel.value.id) {
+    return Promise.resolve();
+  }
+  if (modelPromise) return modelPromise;
+  return loadActiveModel();
 }
 
 async function handleReloadModel() {
@@ -675,13 +698,23 @@ async function handleSelectModel(id: string) {
   selectedModelId.value = id;
   persistSelectedModelId(id);
   try {
-    await trackModelLoad((onProgress, signal) =>
-      loadModelBuffer({ model: selectedModel.value, onProgress, signal }),
-    );
-    showToast(t('toastModelSwitched', { label: selectedModel.value.label }), 'success');
+    await loadActiveModel();
+    showToast(t('toastModelSwitched', { label: activeModel.value.label }), 'success');
   } catch (error) {
     showToast(t('toastModelLoadFailed', { error: errorMessage(error) }), 'error');
   }
+}
+
+function handleSelectWatermarkModel(id: string) {
+  if (id === selectedWatermarkModelId.value) return;
+  selectedWatermarkModelId.value = id;
+  persistSelectedWatermarkModelId(id);
+  // Outside watermark mode the selector only records the preference; the
+  // model loads when the mode is entered.
+  if (editMode.value !== 'watermark' || anyProcessing.value) return;
+  loadActiveModel()
+    .then(() => showToast(t('toastModelSwitched', { label: activeModel.value.label }), 'success'))
+    .catch((error) => showToast(t('toastModelLoadFailed', { error: errorMessage(error) }), 'error'));
 }
 
 function handleSelectRegionModel(id: string) {
@@ -1175,13 +1208,31 @@ async function applySelectedTextMask() {
   showToast(t('toastOcrApplyDone'), 'success');
 }
 
-// Region mode uses the brush slot as its selection tool; text mode pans and
-// starts loading the selected PP-OCR model (detector + dictionary) as soon as
-// it is entered, then detects boxes when an image is present. `immediate`
-// also covers switching to text mode from settings before the editor mounts.
+// Region mode uses the brush slot as its selection tool; watermark (SLBR) mode
+// paints a selection with the regular tools while the SLBR model loads in
+// place of the inpainting one; text mode pans and starts loading the selected
+// PP-OCR model (detector + dictionary) as soon as it is entered, then detects
+// boxes when an image is present. `immediate` also covers switching to a mode
+// from settings before the editor mounts.
 watch(
   editMode,
   (mode) => {
+    // The live session must hold the model the mode runs: entering watermark
+    // mode swaps in the SLBR model, leaving it restores the selected
+    // inpainting model. A fresh page load stays lazy — the inpainting model
+    // downloads when the first image is opened, as before.
+    const needsSwitch = loadedModelId.value !== null && loadedModelId.value !== activeModel.value.id;
+    const needsFirstLoad = mode === 'watermark' && loadedModelId.value === null;
+    if (needsSwitch || needsFirstLoad) {
+      // Load errors are surfaced through modelStatus (side panel + retry).
+      loadActiveModel().catch(() => undefined);
+    }
+    if (mode === 'watermark') {
+      if (tool.value !== 'brush' && tool.value !== 'rect' && tool.value !== 'erase') {
+        tool.value = 'brush';
+      }
+      return;
+    }
     if (mode === 'region' && tool.value !== 'pan' && tool.value !== 'erase') {
       tool.value = 'brush';
     }
@@ -1462,7 +1513,7 @@ async function executeInpaint(item: BatchItem, maskBlob: Blob): Promise<ItemRunR
     const outcome = await inpaintWithPool({
       bitmap: base,
       maskCanvas,
-      model: selectedModel.value,
+      model: activeModel.value,
       featherPx: featherPx.value > 0 ? featherPx.value : undefined,
       colorSpace: item.source.colorSpace,
       onStage: (next) => {
@@ -1504,6 +1555,15 @@ async function handleProcess() {
     showToast(t('toastModelNotReady'), 'error');
     return;
   }
+  // The session may still hold the other mode's model (e.g. the mode was
+  // switched while its load was in flight); reload before running.
+  if (loadedModelId.value !== activeModel.value.id) {
+    try {
+      await ensureModel(true);
+    } catch {
+      return; // load errors are already reported by runModelLoad
+    }
+  }
   if (!hasMask.value) {
     showToast(t('toastMaskRequired'), 'error');
     return;
@@ -1537,6 +1597,15 @@ async function handleProcessAll() {
   if (modelStatus.state !== 'ready' || !inpainter.isReady) {
     showToast(t('toastModelNotReady'), 'error');
     return;
+  }
+  // Same stale-session guard as handleProcess: batch workers are rebuilt from
+  // the mode's model before any item runs.
+  if (loadedModelId.value !== activeModel.value.id) {
+    try {
+      await ensureModel(true);
+    } catch {
+      return;
+    }
   }
 
   batchRunning.value = true;
@@ -1664,7 +1733,7 @@ const modelDownloadNotice = computed<DownloadNotice | null>(() => {
   if (modelProgress.loaded <= 0 || modelProgress.loaded >= modelProgress.total) return null;
   return {
     key: 'model',
-    title: t('toastDownloadingModel', { label: selectedModel.value.label }),
+    title: t('toastDownloadingModel', { label: loadingModel.value.label }),
     detail: modelProgress.label,
     progress: modelProgressRatio.value,
   };
@@ -2195,6 +2264,7 @@ onBeforeUnmount(() => {
           v-model:quality="quality"
           :region-mode="editMode === 'region'"
           :text-mode="editMode === 'text'"
+          :watermark-mode="editMode === 'watermark'"
           :text-box-count="textBoxCount"
           :text-box-selected="textBoxSelected"
           :text-busy="textBusy"
@@ -2202,6 +2272,7 @@ onBeforeUnmount(() => {
           :selected-model="selectedModelId"
           :selected-region-model="selectedRegionModelId"
           :selected-ocr-model="selectedOcrModelId"
+          :selected-watermark-model="selectedWatermarkModelId"
           :has-source="Boolean(source)"
           :has-mask="hasMask"
           :has-result="Boolean(resultBitmap)"
@@ -2228,6 +2299,7 @@ onBeforeUnmount(() => {
           @select-model="handleSelectModel"
           @select-region-model="handleSelectRegionModel"
           @select-ocr-model="handleSelectOcrModel"
+          @select-watermark-model="handleSelectWatermarkModel"
           @detect-text="runTextDetection"
           @match-text="matchTextBoxes"
           @select-all-boxes="selectAllTextBoxes"
@@ -2245,6 +2317,7 @@ onBeforeUnmount(() => {
           v-model:quality="quality"
           :region-mode="editMode === 'region'"
           :text-mode="editMode === 'text'"
+          :watermark-mode="editMode === 'watermark'"
           :text-box-count="textBoxCount"
           :text-box-selected="textBoxSelected"
           :text-busy="textBusy"
@@ -2252,6 +2325,7 @@ onBeforeUnmount(() => {
           :selected-model="selectedModelId"
           :selected-region-model="selectedRegionModelId"
           :selected-ocr-model="selectedOcrModelId"
+          :selected-watermark-model="selectedWatermarkModelId"
           :has-source="Boolean(source)"
           :has-mask="hasMask"
           :has-result="Boolean(resultBitmap)"
@@ -2278,6 +2352,7 @@ onBeforeUnmount(() => {
           @select-model="handleSelectModel"
           @select-region-model="handleSelectRegionModel"
           @select-ocr-model="handleSelectOcrModel"
+          @select-watermark-model="handleSelectWatermarkModel"
           @detect-text="runTextDetection"
           @match-text="matchTextBoxes"
           @select-all-boxes="selectAllTextBoxes"

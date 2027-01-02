@@ -65,17 +65,21 @@ import {
   initialModelId,
   initialOcrModelId,
   initialRegionModelId,
+  initialWatermarkModelId,
   inspectCachedModel,
   loadModelBuffer,
   persistDefaultModelId,
   persistDefaultOcrModelId,
   persistDefaultRegionModelId,
+  persistDefaultWatermarkModelId,
   persistSelectedModelId,
   persistSelectedOcrModelId,
   persistSelectedRegionModelId,
+  persistSelectedWatermarkModelId,
   readDefaultModelId,
   readDefaultOcrModelId,
   readDefaultRegionModelId,
+  readDefaultWatermarkModelId,
 } from '@/lib/model';
 import { applyTheme, initTheme, theme, toggleTheme } from '@/lib/theme';
 import {
@@ -191,14 +195,13 @@ const modelTasks = reactive<Record<string, ModelTask>>(
 const selectedModelId = ref(initialModelId());
 const selectedRegionModelId = ref(initialRegionModelId());
 const selectedOcrModelId = ref(initialOcrModelId());
+const selectedWatermarkModelId = ref(initialWatermarkModelId());
 const defaultModelId = ref(readDefaultModelId());
 const defaultRegionModelId = ref(readDefaultRegionModelId());
 const defaultOcrModelId = ref(readDefaultOcrModelId());
+const defaultWatermarkModelId = ref(readDefaultWatermarkModelId());
 
 const activeModelCategory = ref<ModelCategoryId>('inpaint');
-const activeModelGroups = computed(
-  () => MODEL_CATEGORIES.find((category) => category.id === activeModelCategory.value)?.groups ?? [],
-);
 
 /**
  * A single settings model card. Inpainting categories render one card per
@@ -222,6 +225,7 @@ interface SettingsModelCard {
   expectedBytes: number;
   isRegion: boolean;
   isOcr: boolean;
+  isWatermark: boolean;
   isDefaultModel: boolean;
 }
 
@@ -244,6 +248,7 @@ function buildInpaintCard(model: ModelDescriptor): SettingsModelCard {
     expectedBytes: model.expectedBytes,
     isRegion: false,
     isOcr: false,
+    isWatermark: false,
     isDefaultModel: model.id === defaultModelId.value,
   };
 }
@@ -264,6 +269,7 @@ function buildRegionCard(region: RegionModelDescriptor): SettingsModelCard {
     expectedBytes: region.expectedBytes,
     isRegion: true,
     isOcr: false,
+    isWatermark: false,
     isDefaultModel: region.id === defaultRegionModelId.value,
   };
 }
@@ -284,25 +290,51 @@ function buildOcrCard(ocr: OcrModelDescriptor): SettingsModelCard {
     expectedBytes: ocr.expectedBytes,
     isRegion: false,
     isOcr: true,
+    isWatermark: false,
     isDefaultModel: ocr.id === defaultOcrModelId.value,
   };
 }
 
+function buildWatermarkCard(model: ModelDescriptor): SettingsModelCard {
+  const task = modelTasks[model.id];
+  return {
+    key: model.id,
+    label: model.label,
+    descKey: model.descKey,
+    files: [model],
+    selected: model.id === selectedWatermarkModelId.value,
+    cached: task.cached,
+    downloading: task.status === 'downloading',
+    loaded: task.loaded,
+    total: task.total,
+    bytes: task.bytes,
+    expectedBytes: model.expectedBytes,
+    isRegion: false,
+    isOcr: false,
+    isWatermark: true,
+    isDefaultModel: model.id === defaultWatermarkModelId.value,
+  };
+}
+
 const activeModelCards = computed(() =>
-  activeModelGroups.value.map((group) => ({
-    group,
-    cards: group.ocrs
-      ? group.ocrs.flatMap((ocr) => {
-          const descriptor = ocrModelsById.get(ocr.id);
-          return descriptor ? [buildOcrCard(descriptor)] : [];
-        })
-      : group.regions
-        ? group.regions.flatMap((region) => {
-            const descriptor = regionModelsById.get(region.id);
-            return descriptor ? [buildRegionCard(descriptor)] : [];
+  MODEL_CATEGORIES.filter((category) => category.id === activeModelCategory.value).flatMap((category) =>
+    category.groups.map((group) => ({
+      group,
+      cards: group.ocrs
+        ? group.ocrs.flatMap((ocr) => {
+            const descriptor = ocrModelsById.get(ocr.id);
+            return descriptor ? [buildOcrCard(descriptor)] : [];
           })
-        : group.models.map(buildInpaintCard),
-  })),
+        : group.regions
+          ? group.regions.flatMap((region) => {
+              const descriptor = regionModelsById.get(region.id);
+              return descriptor ? [buildRegionCard(descriptor)] : [];
+            })
+          : category.id === 'watermark'
+            ? group.models.map(buildWatermarkCard)
+            : group.models.map(buildInpaintCard),
+    })),
+  ),
 );
 
 function cardProgressPercent(card: SettingsModelCard): number {
@@ -313,6 +345,7 @@ function cardProgressPercent(card: SettingsModelCard): number {
 function modelCategoryLabel(id: ModelCategoryId): string {
   if (id === 'inpaint') return t('modelTabInpaint');
   if (id === 'ocr') return t('modelTabOcr');
+  if (id === 'watermark') return t('modelTabWatermark');
   return t('modelTabSegment');
 }
 
@@ -397,6 +430,13 @@ function handleSetDefaultOcrModel(ocr: OcrModelDescriptor) {
   showToast(t('toastDefaultModelSet', { label: ocr.label }), 'success');
 }
 
+function handleSetDefaultWatermarkModel(model: ModelDescriptor) {
+  if (defaultWatermarkModelId.value === model.id) return;
+  defaultWatermarkModelId.value = model.id;
+  persistDefaultWatermarkModelId(model.id);
+  showToast(t('toastDefaultModelSet', { label: model.label }), 'success');
+}
+
 /** Pin action shared by inpaint file cards and bundled region/OCR model cards. */
 function handleCardSetDefault(card: SettingsModelCard) {
   if (card.isOcr) {
@@ -407,6 +447,10 @@ function handleCardSetDefault(card: SettingsModelCard) {
   if (card.isRegion) {
     const region = regionModelsById.get(card.key);
     if (region) handleSetDefaultRegionModel(region);
+    return;
+  }
+  if (card.isWatermark) {
+    handleSetDefaultWatermarkModel(card.files[0]);
     return;
   }
   handleSetDefaultModel(card.files[0]);
@@ -473,6 +517,15 @@ function handleCardSelect(card: SettingsModelCard) {
       persistSelectedOcrModelId(card.key);
     }
     setEditMode('text');
+    navigate('/');
+    return;
+  }
+  if (card.isWatermark) {
+    if (selectedWatermarkModelId.value !== card.key) {
+      selectedWatermarkModelId.value = card.key;
+      persistSelectedWatermarkModelId(card.key);
+    }
+    setEditMode('watermark');
     navigate('/');
     return;
   }

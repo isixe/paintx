@@ -144,6 +144,8 @@ const zh = {
   modeRegionDesc: '区域识别模式 · 点击画面识别区域并增强蒙版',
   modeText: '文本选区',
   modeTextDesc: '文本选区模式 · 识别画面文字，点选或按精确文本生成蒙版',
+  modeWatermark: 'SLBR涂抹',
+  modeWatermarkDesc: 'SLBR涂抹模式 · 涂抹含水印区域，自动定位水印并恢复背景',
   modeCollapse: '收起模式切换器',
   modeExpand: '展开模式切换器',
   toolDetectText: '检测文本 · 重新识别画面中的文字',
@@ -182,6 +184,11 @@ const zh = {
   sideModel: '修复模型',
   sideRegionModel: '区域识别模型',
   sideOcrModel: '文本识别模型',
+  sideWatermarkModel: 'SLBR 模型',
+  sideWatermarkHint:
+    '涂抹包含水印的区域后点击开始修复：SLBR 自动定位区域内的可见水印（含半透明水印）并恢复背景，未识别为水印的像素保持不变。',
+  sideWatermarkModelMissing:
+    '未找到 SLBR ONNX 模型文件。请运行 scripts/export_slbr_onnx.py 从官方权重导出，并把生成的 slbr_256.onnx 放入 public/models/ 目录；网页部署时将托管地址填入 src/config/models.ts 的 mirrors。',
   relatedToolsTitle: '相关工具',
   sectionRelatedToolsDescription: '浏览器端同类图片工具',
   sectionRelatedToolsIntro: '以下工具与 InpaintX 一样主打浏览器本地处理，点击卡片即可前往体验。',
@@ -214,6 +221,7 @@ const zh = {
   modelTabInpaint: '图像修复',
   modelTabSegment: '区域分割',
   modelTabOcr: '文本识别',
+  modelTabWatermark: '水印去除',
   sectionPerformance: '性能',
   sectionPerformanceDescription: 'GPU 加速与推理后端',
   sectionPerformanceIntro: '配置推理后端。GPU 加速默认开启，GPU 不可用或初始化失败时自动回退到 CPU 并发。',
@@ -267,6 +275,7 @@ const zh = {
   modelDescPpOcrDet: 'PP-OCR 轻量文本检测（DBNet），用于文本选区',
   modelDescPpOcrRec: 'PP-OCR 轻量文本识别，用于精确文本匹配',
   modelDescPpOcrDict: 'PP-OCR 字符词典（识别必需）',
+  modelDescSlbr: 'SLBR 自动定位可见水印并恢复背景，适合选区内的半透明水印',
   modelDownload: '下载 {label}',
   modelDelete: '删除 {label}',
   downloadProgressAria: '{label} 下载进度',
@@ -337,6 +346,7 @@ const zh = {
   errInferenceNotReady: '推理模型尚未就绪',
   errInferenceDisposed: '推理线程已关闭',
   errMaskRequired: '请先在图片上涂抹需要修复的区域',
+  errWatermarkNotFound: '选区内未检测到可见水印，请调整选区后重试',
   errMaskTooLarge:
     '选区过大（约 {percent}% 被涂抹），当前模型缺少可见上下文无法修复，请改用 MI-GAN 模型或缩小选区',
   errCanvasContext: '无法创建画布上下文',
@@ -502,6 +512,9 @@ const en: Record<MessageKey, string> = {
   modeRegionDesc: 'Region mode · click the image to detect a region and enhance the mask',
   modeText: 'Text select',
   modeTextDesc: 'Text mode · detect text, select boxes or match exact text to build the mask',
+  modeWatermark: 'SLBR paint',
+  modeWatermarkDesc:
+    'SLBR paint mode · paint over the watermarked area, the model localizes the watermark and restores the background',
   modeCollapse: 'Collapse mode switcher',
   modeExpand: 'Expand mode switcher',
   toolDetectText: 'Detect text · re-run text detection',
@@ -540,6 +553,11 @@ const en: Record<MessageKey, string> = {
   sideModel: 'Inpainting model',
   sideRegionModel: 'Region detection model',
   sideOcrModel: 'OCR model',
+  sideWatermarkModel: 'SLBR model',
+  sideWatermarkHint:
+    'Paint over the watermarked area, then start processing: SLBR localizes the visible watermark inside the selection (semi-transparent ones included) and restores the background. Pixels it does not detect as watermark stay unchanged.',
+  sideWatermarkModelMissing:
+    'The SLBR ONNX model file was not found. Run scripts/export_slbr_onnx.py to export it from the official checkpoint, place slbr_256.onnx into public/models/, and add your hosted URL to the mirrors in src/config/models.ts for web deployments.',
   relatedToolsTitle: 'Related tools',
   sectionRelatedToolsDescription: 'Browser-based image tools',
   sectionRelatedToolsIntro:
@@ -573,6 +591,7 @@ const en: Record<MessageKey, string> = {
   modelTabInpaint: 'Inpainting',
   modelTabSegment: 'Region segmentation',
   modelTabOcr: 'Text OCR',
+  modelTabWatermark: 'Watermark removal',
   sectionPerformance: 'Performance',
   sectionPerformanceDescription: 'GPU acceleration and inference backend',
   sectionPerformanceIntro:
@@ -628,6 +647,8 @@ const en: Record<MessageKey, string> = {
   modelDescPpOcrDet: 'PP-OCR mobile text detector (DBNet) for text selection',
   modelDescPpOcrRec: 'PP-OCR mobile recognizer for exact text matching',
   modelDescPpOcrDict: 'PP-OCR character dictionary (required for recognition)',
+  modelDescSlbr:
+    'SLBR localizes visible watermarks and restores the background; suits semi-transparent watermarks in a selection',
   modelDownload: 'Download {label}',
   modelDelete: 'Delete {label}',
   downloadProgressAria: '{label} download progress',
@@ -702,6 +723,8 @@ const en: Record<MessageKey, string> = {
   errInferenceNotReady: 'Inference model is not ready',
   errInferenceDisposed: 'Inference worker has been closed',
   errMaskRequired: 'Paint the area to inpaint first',
+  errWatermarkNotFound:
+    'No visible watermark was detected in the selection; adjust the selection and try again',
   errMaskTooLarge:
     'Selection too large (~{percent}% masked). The current model has no visible context left to fill it — switch to the MI-GAN model or reduce the selection.',
   errCanvasContext: 'Could not create canvas context',

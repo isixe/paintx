@@ -36,6 +36,8 @@ let inputName = 'input';
 let imageName = 'image';
 let maskName = 'mask';
 let outputName = 'output';
+/** All output names; SLBR exports expose the restored image plus the mask. */
+let outputNames: string[] = [];
 /** Model bytes kept only while a WebGPU session is live, so a mid-run GPU failure can rebuild on CPU. */
 let modelBytes: ArrayBuffer | null = null;
 let cpuRebuild: Promise<void> | null = null;
@@ -88,7 +90,8 @@ async function handleInit(message: InitMessage) {
   if (provider === 'wasm') modelBytes = null;
 
   inputName = session.inputNames[0] ?? 'input';
-  outputName = session.outputNames[0] ?? 'output';
+  outputNames = [...session.outputNames];
+  outputName = outputNames[0] ?? 'output';
 
   // Multi-input exports take separate image/mask tensors; resolve their
   // names once from the session (the mask tensor is the one named "mask").
@@ -134,6 +137,13 @@ function buildFeeds(message: RunMessage): Record<string, ort.Tensor> {
     const tensor = new ort.Tensor('float32', new Float32Array(message.image), [1, 4, size, size]);
     return { [inputName]: tensor };
   }
+  if (message.kind === 'slbr-image') {
+    // SLBR takes the image tensor alone; the watermark mask is predicted by
+    // the model and returned alongside the restored background.
+    return {
+      [inputName]: new ort.Tensor('float32', new Float32Array(message.image), [1, 3, size, size]),
+    };
+  }
   if (!message.mask) throw new Error(translateMessage(locale, 'workerModelNotInitialized'));
   if (message.kind === 'image-mask-f32') {
     return {
@@ -147,6 +157,39 @@ function buildFeeds(message: RunMessage): Record<string, ort.Tensor> {
   };
 }
 
+/**
+ * Runs the SLBR export: the image output ([1, 3, size, size] float32 in
+ * [0, 1]) becomes the restored background patch and the mask output
+ * ([1, 1, size, size] float32) is thresholded into a binary watermark mask.
+ */
+async function runSlbrOnce(message: RunMessage, outputs: Record<string, ort.Tensor>, elapsed: number) {
+  const size = message.size;
+  const area = size * size;
+
+  const imageOutputName = outputNames.find((name) => !/mask|seg/i.test(name)) ?? outputNames[0];
+  const maskOutputName = outputNames.find((name) => /mask|seg/i.test(name)) ?? outputNames[1];
+
+  const imageValues = outputs[imageOutputName]?.data;
+  if (!(imageValues instanceof Float32Array) || imageValues.length < area * 3) {
+    throw new Error(translateMessage(locale, 'workerUnsupportedOutput'));
+  }
+  const maskValues = outputs[maskOutputName]?.data;
+  if (!(maskValues instanceof Float32Array) || maskValues.length < area) {
+    throw new Error(translateMessage(locale, 'workerUnsupportedOutput'));
+  }
+
+  const rgba = floatOutputToRgba(imageValues, size);
+  const mask = new Uint8Array(area);
+  for (let i = 0; i < area; i += 1) {
+    mask[i] = maskValues[i] >= 0.5 ? 1 : 0;
+  }
+
+  scope.postMessage({ type: 'result', id: message.id, data: rgba.buffer, mask: mask.buffer, ms: elapsed }, [
+    rgba.buffer,
+    mask.buffer,
+  ]);
+}
+
 async function runOnce(message: RunMessage) {
   if (!session) throw new Error(translateMessage(locale, 'workerModelNotInitialized'));
 
@@ -154,6 +197,11 @@ async function runOnce(message: RunMessage) {
   const started = performance.now();
   const outputs = await session.run(buildFeeds(message));
   const elapsed = performance.now() - started;
+
+  if (message.kind === 'slbr-image') {
+    await runSlbrOnce(message, outputs, elapsed);
+    return;
+  }
 
   const output = outputs[outputName];
   const values = output?.data;

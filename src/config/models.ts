@@ -3,10 +3,11 @@
  * types, descriptions (i18n) and helpers live in `src/lib/config.ts`.
  *
  * Models are nested under `MODEL_CONFIG` by category: `inpaint` (LaMa, MI-GAN,
- * …), `segment` (SAM-family region detection) and `ocr` (text detection +
- * recognition). Inpainting groups and the single SAM/OCR groups surface as
- * section headings in the model pickers; the flat `MODELS` list is derived from
- * these groups in `src/lib/config.ts`.
+ * …), `segment` (SAM-family region detection), `ocr` (text detection +
+ * recognition) and `watermark` (SLBR visible watermark removal). Inpainting
+ * groups and the single SAM/OCR/watermark groups surface as section headings
+ * in the model pickers; the flat `MODELS` list is derived from these groups in
+ * `src/lib/config.ts`.
  */
 import type { ModelCategoryId, ModelGroupDescriptor } from '../lib/config';
 
@@ -480,6 +481,43 @@ export const MODEL_CONFIG = {
               ],
             },
           ],
+        },
+      ],
+    },
+  ],
+
+  /**
+   * Visible watermark removal (SLBR: Self-calibrated Localization and
+   * Background Refinement, ACM MM 2021). The model takes the image alone —
+   * no mask input — predicts the watermark mask itself and restores the
+   * background, which suits semi-transparent watermarks inside a painted
+   * selection.
+   *
+   * The ONNX export is produced from the official PyTorch checkpoint with
+   * `scripts/export_slbr_onnx.py` (see the script header for the one-time
+   * setup). Primary source is the local `public/models/` folder, which is
+   * gitignored; drop the exported `slbr_512.onnx` there for local runs and
+   * desktop builds. Add hosted mirror URLs once the file is uploaded.
+   */
+  watermark: [
+    {
+      id: 'slbr',
+      label: 'SLBR',
+      models: [
+        {
+          id: 'slbr-256',
+          label: 'SLBR 256',
+          name: 'slbr_256.onnx',
+          inputSize: 256,
+          // Official protocol resolution (scripts/test.sh INPUT_SIZE=256).
+          // Actual fp32 export size printed by `scripts/export_slbr_onnx.py`.
+          expectedBytes: 86_612_294,
+          // SLBR takes the image tensor only (no mask) and returns the
+          // restored background plus the watermark mask.
+          input: 'slbr-image',
+          descKey: 'modelDescSlbr',
+          sources: `${import.meta.env.BASE_URL}models/slbr_256.onnx`,
+          mirrors: [],
         },
       ],
     },

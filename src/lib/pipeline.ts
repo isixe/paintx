@@ -9,7 +9,9 @@ import {
   composeResult,
   computeRoi,
   createSolidMaskCanvas,
+  dilateSolidMask,
   getMaskBounds,
+  intersectSolidMasks,
   maskCoverageRatio,
 } from './mask';
 import type { InpaintOutcome } from './types';
@@ -85,7 +87,23 @@ export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutc
   const tensors = buildModelTensors(roiPixels, solidMask, model.input);
 
   onStage?.('inference');
-  const { data, ms } = await inpainter.run(tensors, size);
+  const { data, ms, mask } = await inpainter.run(tensors, size);
+
+  // SLBR restores the background and predicts the watermark itself: only the
+  // predicted watermark pixels inside the user's selection are replaced, so
+  // untouched pixels of the selection keep their original values.
+  let resultMask = solidMask;
+  if (model.input === 'slbr-image') {
+    if (!mask) throw new Error(t('errWatermarkNotFound'));
+    // The worker already thresholds the mask output into a binary Uint8Array.
+    // SLBR predictions are conservative; a slight dilation avoids leaving a
+    // faint watermark fringe at the mask boundary.
+    const dilated = dilateSolidMask(mask, size, 1);
+    resultMask = intersectSolidMasks(dilated, solidMask);
+    if (!resultMask.some((value) => value === 1)) {
+      throw new Error(t('errWatermarkNotFound'));
+    }
+  }
 
   const patch512 = document.createElement('canvas');
   patch512.width = size;
@@ -95,7 +113,7 @@ export async function inpaintImage(options: InpaintOptions): Promise<InpaintOutc
   patchCtx.putImageData(new ImageData(data, size, size), 0, 0);
 
   const feather = options.featherPx ?? Math.max(2, Math.round((roi.w / size) * 3));
-  const solidMaskCanvas = createSolidMaskCanvas(solidMask, size);
+  const solidMaskCanvas = createSolidMaskCanvas(resultMask, size);
   const canvas = composeResult(
     bitmap,
     patch512,

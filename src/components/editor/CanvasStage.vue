@@ -247,7 +247,7 @@ function render() {
   const showBrushRing =
     !props.busy &&
     cursor &&
-    (props.mode === 'paint' || props.tool === 'erase') &&
+    (props.mode === 'paint' || props.mode === 'watermark' || props.tool === 'erase') &&
     (props.tool === 'brush' || props.tool === 'erase') &&
     interaction !== 'pan' &&
     interaction !== 'pinch';

@@ -281,6 +281,8 @@ export function buildSolidMask(maskData: Uint8ClampedArray, size: number): Uint8
  *   kept intact + mask [1, 1, size, size] float32, 1 = repaint.
  * - `image-mask-u8`: image [1, 3, size, size] uint8 raw RGB + INVERTED mask
  *   [1, 1, size, size] uint8, 255 = keep and 0 = repaint (MI-GAN).
+ * - `slbr-image`: image [1, 3, size, size] float32 in [0, 1] with the RGB
+ *   kept intact and no mask tensor — SLBR predicts the watermark itself.
  */
 export function buildModelTensors(
   roiPixels: ImageData,
@@ -289,6 +291,17 @@ export function buildModelTensors(
 ): ModelTensors {
   const area = solidMask.length;
   const rgb = roiPixels.data;
+
+  if (kind === 'slbr-image') {
+    const image = new Float32Array(3 * area);
+    for (let i = 0; i < area; i += 1) {
+      const base = i * 4;
+      image[i] = rgb[base] / 255;
+      image[area + i] = rgb[base + 1] / 255;
+      image[area * 2 + i] = rgb[base + 2] / 255;
+    }
+    return { kind, image };
+  }
 
   if (kind === 'image-mask-u8') {
     const image = new Uint8Array(3 * area);
@@ -363,5 +376,43 @@ export function floatOutputToRgba(values: Float32Array, size: number): Uint8Clam
     out[i * 4 + 3] = 255;
   }
 
+  return out;
+}
+
+/**
+ * Grows a solid mask by `radius` pixels (4-neighborhood per pass). SLBR
+ * predictions are conservative and can leave a faint watermark fringe at the
+ * mask boundary, so the composited region is slightly dilated first.
+ */
+export function dilateSolidMask(solid: Uint8Array, size: number, radius = 1): Uint8Array {
+  let current = solid;
+  for (let pass = 0; pass < radius; pass += 1) {
+    const next = new Uint8Array(current.length);
+    for (let y = 0; y < size; y += 1) {
+      const row = y * size;
+      for (let x = 0; x < size; x += 1) {
+        const i = row + x;
+        if (
+          current[i] === 1 ||
+          (x > 0 && current[i - 1] === 1) ||
+          (x < size - 1 && current[i + 1] === 1) ||
+          (y > 0 && current[i - size] === 1) ||
+          (y < size - 1 && current[i + size] === 1)
+        ) {
+          next[i] = 1;
+        }
+      }
+    }
+    current = next;
+  }
+  return current;
+}
+
+/** Intersection of two solid masks (1 only where both are 1). */
+export function intersectSolidMasks(a: Uint8Array, b: Uint8Array): Uint8Array {
+  const out = new Uint8Array(Math.min(a.length, b.length));
+  for (let i = 0; i < out.length; i += 1) {
+    out[i] = a[i] === 1 && b[i] === 1 ? 1 : 0;
+  }
   return out;
 }

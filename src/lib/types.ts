@@ -4,10 +4,12 @@ export type ToolMode = 'brush' | 'rect' | 'erase' | 'pan';
 
 /**
  * Canvas interaction mode: manual mask painting, region recognition
- * (auto-detected regions used to enhance the existing mask) or text
- * selection (OCR-detected text boxes used to build the mask).
+ * (auto-detected regions used to enhance the existing mask), text
+ * selection (OCR-detected text boxes used to build the mask) or SLBR
+ * selection (painted selection processed by the SLBR watermark removal
+ * model, which localizes the watermark itself and restores the background).
  */
-export type EditMode = 'paint' | 'region' | 'text';
+export type EditMode = 'paint' | 'region' | 'text' | 'watermark';
 
 /**
  * One OCR-detected text instance. `x/y/w/h` is the full text box at the
